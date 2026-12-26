@@ -9,3 +9,5 @@ Gunakan checkout penuh. Dari architecture/, Python 3.12.16 Linux x86_64 AMD EPYC
 5. `python tests/check.py` untuk integriti dokumen. Masa ujian Python tidak boleh ditafsir sebagai prestasi browser. Ujian deterministik melainkan dinyatakan. Keputusan terhad kepada fixture dalam kod.
 
 6. `node tests/portable.mjs` menjalankan fixture sintetik dua kumpulan layak dan satu seeded. Expected θ=[0.2,2,0.5,−0.5,0,0]. Semak algebra target pada grid internal termasuk titik sentinel akhir, serialisasi subset, rejection apabila rig, anchor, versi, theta atau total berubah dan pengasingan C. Ini bukan serializer TargetBundle penuh atau bukti transfer manusia.
+
+7. `node tests/bundle.mjs` selepas core. Fixture kedua menormalkan R pada 1 kHz, menggunakan grid TXT dan delta yang sama. Ujian roundtrip JSON TargetBundle sintetik terhad serta tujuh negative cases. Validator ini sengaja hanya menerima vektor tetap. Ia bukan validator input bebas.
