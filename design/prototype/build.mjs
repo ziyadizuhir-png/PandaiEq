@@ -1,0 +1,10 @@
+import fs from "node:fs/promises";
+import {stripTypeScriptTypes} from "node:module";
+import {execFileSync} from "node:child_process";
+execFileSync(process.execPath,["scripts/build.mjs"],{stdio:"inherit"});
+await fs.mkdir("dist/design/prototype",{recursive:true});
+await fs.cp("design/tokens","dist/design/tokens",{recursive:true});
+for(const file of ["index.html","style.css"])await fs.copyFile("design/prototype/"+file,"dist/design/prototype/"+file);
+const ts=await fs.readFile("design/prototype/app.ts","utf8");
+await fs.writeFile("dist/design/prototype/app.js",stripTypeScriptTypes(ts,{mode:"strip"}).replace(/(from\s+["']|new URL\(["'])([^"']+)\.ts(["'])/g,"$1$2.js$3"));
+console.log("Prototype /design/prototype/index.html");

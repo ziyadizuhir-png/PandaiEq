@@ -1,0 +1,16 @@
+id,decision,rationale,status,verification
+D01,Concept B with A scroll and C dock,Precision and listening priority,provisional,owner review
+D02,Dark default with light toggle,Night use,provisional,contrast and review
+D03,Native horizontal controls,Preserve semantics,implemented browser untested,mobile
+D04,Bass tick one-third delta zero,No double shelf,implemented browser untested,core and visual
+D05,Separate prototype,Preserve baseline,completed,hash audit
+D06,Explicit offline fit only,Provenance unresolved,limited,core compatibility
+D07,No audio playback or stimulus,D and C0 closed,blocked,audio gate
+D08,200-8000 illustrative cursor,Not stimulus protocol,simulated,review
+D09,Manual loop and AB simulated,No real music evidence,simulated,browser pending
+D10,Three nav destinations,One user repeated use,provisional,task tests
+D11,Session library target revisions,Storage limits,partial,IDB pending
+D12,No cross-rig,Owner deferred WP16,completed,compatibility core
+D13,Target distinct PEQ diagnostics,No adapter claims,partial,parser verified
+D14,No proprietary assets,Original identity,completed,review
+D15,No PWA or frontend dependency,Maintainability,partial,PWA pending
