@@ -1,0 +1,68 @@
+name: Browser validation (silent)
+on:
+  push:
+    branches: [implementation/functional-mvp-cross-rig]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: browser-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref == 'implementation/functional-mvp-cross-rig'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUNBUFFERED: '1'
+      PANDAI_ARTIFACTS: artifacts/browser-validation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser test tools
+        run: |
+          python -m pip install playwright==1.51.1 numpy==2.2.4 scipy==1.15.2
+          python -m playwright install --with-deps chromium
+      - name: Regression and build
+        run: |
+          node --version
+          python --version
+          npm test
+          node research/cross_rig/tests/check.ts
+          python -B research/cross_rig/tests/qa.py
+          python implementation/mvp/static.py
+          npm run build
+      - name: Browser validation
+        run: |
+          set -o pipefail
+          mkdir -p "$PANDAI_ARTIFACTS"
+          node scripts/serve.mjs > "$PANDAI_ARTIFACTS/server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+          python implementation/mvp/browser.py 2>&1 | tee "$PANDAI_ARTIFACTS/browser.log"
+        shell: bash
+      - name: Collect validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pandai-browser-validation
+          path: |
+            artifacts/browser-validation/
+            implementation/mvp/runtime-*.png
+          if-no-files-found: warn
+          retention-days: 7
