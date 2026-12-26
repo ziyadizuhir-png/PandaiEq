@@ -1,4 +1,4 @@
-"""Browser CI. Synthetic fixtures only, no real-time destination/audio output."""
+"""Browser CI. Synthetic fixtures only, offline and positively identified silent sink."""
 import io, json, os, pathlib, time, traceback, wave, struct
 import numpy as np
 from scipy.signal import sosfreqz,sosfilt,resample_poly
@@ -190,6 +190,12 @@ def portability_audio(p,ctx):
     p.locator("#lock-loop").click();expect(p.locator("#loop-start")).to_be_disabled()
     return {"experimentalProjection":True,"decodedSilenceMs":decode_ms,"playbackLocked":True,"loopMarkersLocked":True}
 
+def lifecycle(p,ctx):
+    load(p)
+    x=p.evaluate((HERE/"browser-player.js").read_text())
+    (OUT/"silent-lifecycle.json").write_text(json.dumps(x,indent=2))
+    return x
+
 def offline(p,ctx):
     load(p);import_iem(p,"CI offline","5128")
     p.evaluate("Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('SW timeout')),12000))])")
@@ -208,7 +214,7 @@ def offline(p,ctx):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("offline",offline)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("offline",offline)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))
