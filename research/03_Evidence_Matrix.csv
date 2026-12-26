@@ -30,3 +30,4 @@ claim_id,claim,source,DOI_URL,evidence_type,status,method,limitations,confidence
 "N4","Energy dan contrast memberi ranking berbeza","run.py","data/segments.csv","simulation","preliminary","07","noise","medium","uji muzik"
 "N5","Median menang apabila tercemar pada n=3","run.py","data/learning.csv","simulation","preliminary","07","model simulasi","medium","uji holdout"
 "N6","Float32 menghasilkan ralat kecil dalam set ini","run.py","data/precision.csv","simulation","preliminary","07","single stage","medium","uji hardware"
+N7,Median WRMS turun pada 12 trace awam,public.py,data/public_fits.csv,numerical benchmark,preliminary,paired 5 vs 10,tiada reseat dan rig per unit,medium,lapor max serta convergence
