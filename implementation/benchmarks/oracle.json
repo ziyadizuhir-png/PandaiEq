@@ -1,0 +1,9 @@
+{
+  "cases": 9,
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "max_db": 1.4870060738303437e-10,
+  "max_phase_rad": 6.167542171420237e-11,
+  "max_pcm_abs": 0.0,
+  "scope": "Same coefficients, independent response/render; RBJ coefficient formulas checked via analytic unit tests, not Web Audio"
+}
