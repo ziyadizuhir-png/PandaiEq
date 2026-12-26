@@ -1,0 +1,22 @@
+import {coefficients,requireThat,headroom} from "../dsp/biquad.ts";
+import type {Filter} from "../dsp/biquad.ts";
+// Independent PCM simulation. No AudioContext destination and no sound emitted.
+export function renderPCM(input:Float32Array,bank:readonly Filter[],fs:number,attenuation?:number){
+ const p=attenuation??headroom(bank,fs).preampDb;
+ requireThat(Number.isFinite(p)&&p<=0&&bank.length<=10&&input.length<=fs*60*5,"Invalid render");
+ let y=Float64Array.from(input,x=>{requireThat(Number.isFinite(x)&&Math.abs(x)<=1,"Invalid PCM");return x*10**(p/20)});
+ for(const filter of bank){const a=coefficients(filter,fs);let s1=0,s2=0;
+  for(let i=0;i<y.length;i++){const x=y[i],v=a[0]*x+s1;s1=a[1]*x-a[4]*v+s2;s2=a[2]*x-a[5]*v;y[i]=v;}
+ }
+ let peak=0;for(const v of y){requireThat(Number.isFinite(v),"Nonfinite PCM");peak=Math.max(peak,Math.abs(v))}
+ return {pcm:y,samplePeak:peak,clipped:peak>1,truePeakCertified:false,playbackAuthorized:false};
+}
+export async function decodeFile(file:File){
+ requireThat(file.size<=32*1024*1024,"File exceeds offline diagnostic limit");
+ // Context is not connected to destination; decode only.
+ const c=new OfflineAudioContext(2,1,48000);
+ const audio=await c.decodeAudioData(await file.arrayBuffer());
+ requireThat(audio.duration<=300&&audio.numberOfChannels<=2,"Audio too long or unsupported channels");
+ return audio;
+}
+export function verifyAudioGate(){return {enabled:false,reason:"Browser/route/true-peak validation incomplete. No audible playback in this phase."}}

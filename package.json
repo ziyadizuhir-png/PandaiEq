@@ -1,0 +1,1 @@
+{"name":"pandai-eq","version":"0.1.0","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"test":"node --disable-warning=ExperimentalWarning --test tests/*.test.ts","build":"node scripts/build.mjs","dev":"npm run build && node scripts/serve.mjs","benchmark":"node scripts/benchmark.ts","oracle":"python scripts/oracle.py"}}
