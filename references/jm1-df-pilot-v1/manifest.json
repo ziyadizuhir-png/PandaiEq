@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "registryStatus": "candidate-pilot",
+  "defaultCandidateFamily": "JM-1 DF",
+  "source": "User-supplied exports (2026-12-26); original supplier URL and redistribution licence not supplied.",
+  "tiltAlreadyIncludedDbPerOctave": -1,
+  "bassAlreadyIncluded": {
+    "fcHz": 105,
+    "gainDb": 2,
+    "slope": null,
+    "convention": null
+  },
+  "controlInitialization": {
+    "tiltDbPerOctave": -1,
+    "additionalBassDb": 0,
+    "warmthDb": 0,
+    "vocalsDb": 0,
+    "clarityDb": 0,
+    "airDb": 0
+  },
+  "curves": [
+    {
+      "id": "jm1-df-pilot-v1-5128",
+      "path": "jm1-df-5128-tilt-n1-b105-p2.txt",
+      "originalFilename": "JM-1 DF (Tilt_ -1dB_Oct, B₁₀₅ 2dB) Target.txt",
+      "sha256": "df05797922e17be985ac391f05ee4f4c3e7db83754ec90b05cb163f6d76c3fc3",
+      "rigDeclared": "B&K 5128",
+      "rigAssignmentSource": "User's earlier convention: ∆ denotes 711, unprefixed denotes 5128",
+      "fixtureCalibration": null,
+      "compensationHistory": null,
+      "normalization": null,
+      "units": "Hz, relative dB (assumed from export)",
+      "rows": 480,
+      "sourceCoverageHz": [
+        20,
+        20186.382308152035
+      ],
+      "intendedMaxHz": 20000,
+      "autoCorrectionEligible": false,
+      "rights": "User authorized repository upload; upstream licensing not documented"
+    },
+    {
+      "id": "jm1-df-pilot-v1-711",
+      "path": "jm1-df-711-tilt-n1-b105-p2.txt",
+      "originalFilename": "∆ JM-1 DF (Tilt_ -1dB_Oct, B₁₀₅ 2dB) Target.txt",
+      "sha256": "532109604ff263459c9c31dd71d08b600af1aabef9d9012d5c9d3104254e174e",
+      "rigDeclared": "711-type",
+      "rigAssignmentSource": "User's earlier convention: ∆ denotes 711, unprefixed denotes 5128",
+      "fixtureCalibration": null,
+      "compensationHistory": null,
+      "normalization": null,
+      "units": "Hz, relative dB (assumed from export)",
+      "rows": 480,
+      "sourceCoverageHz": [
+        20,
+        20186.382308152035
+      ],
+      "intendedMaxHz": 20000,
+      "autoCorrectionEligible": false,
+      "rights": "User authorized repository upload; upstream licensing not documented"
+    }
+  ]
+}
