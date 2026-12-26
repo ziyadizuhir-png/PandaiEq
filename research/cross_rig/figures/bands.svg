@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="462" viewBox="0 0 860 462" font-family="sans-serif" fill="#192633"><rect width="860" height="462" fill="#fafafa"/>
+<text x="24" y="36" font-size="22" font-weight="bold">WP16   /   Median RMS mengikut jalur (dB)</text>
+<text x="24" y="64">18 pasangan model • Tier D • 1 kHz • tiada smoothing tambahan</text>
+<text x="180" y="107" fill="#667686" font-weight="bold">Salin terus</text>
+<text x="24" y="140">20–100</text>
+<rect x="180" y="127" width="131.01405" height="14" fill="#667686"/><text x="317.01405" y="140">4.37</text>
+<text x="24" y="188">100–500</text>
+<rect x="180" y="175" width="116.18826" height="14" fill="#667686"/><text x="302.18826" y="188">3.87</text>
+<text x="24" y="236">500–1500</text>
+<rect x="180" y="223" width="33.755340000000004" height="14" fill="#667686"/><text x="219.75534" y="236">1.13</text>
+<text x="24" y="284">1500–4000</text>
+<rect x="180" y="271" width="41.13933" height="14" fill="#667686"/><text x="227.13933" y="284">1.37</text>
+<text x="24" y="332">4000–8000</text>
+<rect x="180" y="319" width="43.70382" height="14" fill="#667686"/><text x="229.70382" y="332">1.46</text>
+<text x="24" y="380">8000–19955.54</text>
+<rect x="180" y="367" width="155.23757999999998" height="14" fill="#667686"/><text x="341.23758" y="380">5.17</text>
+<text x="405" y="107" fill="#b53225" font-weight="bold">Beza reference</text>
+<rect x="405" y="127" width="33.26391" height="14" fill="#b53225"/><text x="444.26391" y="140">1.11</text>
+<rect x="405" y="175" width="32.76261" height="14" fill="#b53225"/><text x="443.76261" y="188">1.09</text>
+<rect x="405" y="223" width="11.05974" height="14" fill="#b53225"/><text x="422.05974" y="236">0.37</text>
+<rect x="405" y="271" width="30.311519999999998" height="14" fill="#b53225"/><text x="441.31152" y="284">1.01</text>
+<rect x="405" y="319" width="50.89578" height="14" fill="#b53225"/><text x="461.89578" y="332">1.70</text>
+<rect x="405" y="367" width="149.60529000000002" height="14" fill="#b53225"/><text x="560.60529" y="380">4.99</text>
+<text x="630" y="107" fill="#087561" font-weight="bold">Mean held-out</text>
+<rect x="630" y="127" width="32.935919999999996" height="14" fill="#087561"/><text x="668.93592" y="140">1.10</text>
+<rect x="630" y="175" width="22.68549" height="14" fill="#087561"/><text x="658.68549" y="188">0.76</text>
+<rect x="630" y="223" width="9.37608" height="14" fill="#087561"/><text x="645.37608" y="236">0.31</text>
+<rect x="630" y="271" width="19.27803" height="14" fill="#087561"/><text x="655.27803" y="284">0.64</text>
+<rect x="630" y="319" width="39.282959999999996" height="14" fill="#087561"/><text x="675.28296" y="332">1.31</text>
+<rect x="630" y="367" width="145.03209" height="14" fill="#087561"/><text x="781.03209" y="380">4.83</text>
+<text x="24" y="433">Hz   /   Perbezaan database. Identiti unit dan rig setiap fail belum disahkan.</text></svg>

@@ -1,0 +1,13 @@
+question,requirement,decision,evidence,verification,acceptance,status
+1,raw translation,R5,X6 X12,Experiment_Results.csv,controlled paired data,BLOCKED
+2,environment identity,R1,X1 X2,tests/check.ts,reject mismatch,PARTIAL
+3,transfer controls,R3,X14,tests/check.ts,digital delta only,COMPLETED
+4,anchor robustness,R2,X11 X12,data/bands.csv,confirm generator,BLOCKED
+5,paired estimation,R6,X12,scripts/run.py,held out model proxy,PARTIAL
+6,frequency reliability,R6,X12,data/bands.csv,independent calibration,BLOCKED
+7,mask,R6,X12,Experiment_Results.csv,matched coverage,PARTIAL
+8,acoustic loading,R8,X4 X5 X6,02_Evidence.md,controlled reseat,NOT EXECUTED
+9,uncertainty,R1,X12,schemas/types.ts,unknown retained,PARTIAL
+10,PEQ calibration learning,R7 R8,X13,tests/qa.py,no leakage or stacking,PARTIAL
+11,local cost and export,R9,X10 X14,tests/check.ts,phone deployment,PARTIAL
+12,automatic use,R4,X13,23_Sol_MVP_Implementation_Handoff.md,gates A-G,BLOCKED

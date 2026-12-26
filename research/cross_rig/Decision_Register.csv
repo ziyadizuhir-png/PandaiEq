@@ -1,0 +1,10 @@
+id,capability,evidence,decision,status,gate,alternative
+R1,Independent environments,X1 X2 X6,default,READY FOR MVP INFRASTRUCTURE,A,block unknown
+R2,Reference relative,X11 X12,diagnostic,READY FOR MVP INFRASTRUCTURE,A,show original
+R3,Shared six,X14,graph only,READY FOR EXPERIMENTAL INTEGRATION,B C,manual variant
+R4,Audible transfer,X13 X14,no automation,REQUIRES PERSONAL VALIDATION,A-G,native
+R5,Universal direct D,X6 X12 X13,reject,NOT RECOMMENDED,C E,abstain
+R6,Empirical E and hybrid G,X12 X13,offline only,REQUIRES ADDITIONAL RESEARCH,C D E,native
+R7,Pooling and conditional models,X5 X9,keep strata,REQUIRES ADDITIONAL RESEARCH,F,separate
+R8,Calibration transfer,X5 X6,reject,NOT RECOMMENDED,E F,reset residual
+R9,Portable draft,X10 X14,sidecar and consent,READY FOR EXPERIMENTAL INTEGRATION,A G,local graph
