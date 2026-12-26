@@ -110,6 +110,10 @@ def viewport(p,ctx):
         for selector in ["#slider-0","#slider-5","#dock nav button"]:
             for el in p.locator(selector).all():
                 b=el.bounding_box(); assert b and b["height"]>=40,(w,selector,b)
+        # Fixed dock may cover content during scroll, but last action must be reachable.
+        p.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+        assert p.locator("#tune [data-go='diagnostics']").bounding_box()["y"]+p.locator("#tune [data-go='diagnostics']").bounding_box()["height"]<=p.locator("#dock").bounding_box()["y"],w
+        p.evaluate("window.scrollTo(0,0)")
         samples.append(w)
     p.locator("#theme").click()
     expect(p.locator("html")).to_have_attribute("data-theme","light")
