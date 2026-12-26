@@ -1,0 +1,23 @@
+original_proposal,decision,recommendation,evidence,confidence,rationale
+Neutral by default,modify,Label sebagai reference calon,S20,high,Preference bergantung pada sampel
+JM-1 dan HP,research,Kunci versi dan rig,N3,high,Beza upper treble
+CrinEar sebagai anchor,research,Uji proksi berlabel,S0 S2,medium,Raw belum tersedia
+Tilt −1,research,Uji tiga slope dan simpan delta sekali,S0 N1,medium,Konvensyen produk
+105 Hz,research,Banding 80 105 125,S20,low,Optimum tidak diasingkan
+Warmth 300 Q0.8,retain,Kekal untuk pilot lima lawan enam,N2,medium,Komponen unik fizikal
+Vocals 2k,research,Uji bersama gitar,N2 N4,low,Tiada pengasingan sumber
+Clarity 5k,research,Uji attack dan fatigue,N2,low,Label belum disahkan
+Air 10k,modify,Tunjuk confidence fit,S5 S1,medium,Variasi kanal
+Shelf Q .707,replace,Simpan slope S dan konvensyen,S12 S13,high,Q native diabaikan
+Langkah 0.5 dB,research,Uji threshold mengikut bahan,S9,low,JND belum ditentukan
+Sepuluh band,retain,Kekalkan had dan paparkan residual,N7,high,Tiada jaminan adequacy
+Joint solver,retain,TRF serta rollback,N1 N7,medium,Perlu benchmark telefon
+Peak dan dip,modify,Residual berulang dan cut opt-in,S37 S43,medium,Fit dan sensitiviti berbeza
+Auto boost deep dip,reject,Sekat boost automatik,S5 N7,high,Risiko cancellation
+Auto clip,modify,Contrast bersama pilihan manual,N4,medium,Energy boleh sekadar volume
+Transfer,research,Simpan delta dan uji holdout,N5,low,Oracle tidak tersedia
+A/B,retain,Matching dan blind counterbalance,S20 S11,high,Kawal bias aras
+React Vite,research,TypeScript dahulu dan ukur overhead,08,low,Belum diuji
+WASM,research,Tangguh hingga profiling,04,medium,Kos integrasi
+Preamp,modify,Semak true peak selepas render,S11 N7,high,Cascade melebihi gain individu
+Enam slider,retain,Satu UI dengan undo dan input alternatif,S18,medium,Usability belum diuji
