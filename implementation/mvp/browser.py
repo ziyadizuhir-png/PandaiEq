@@ -13,7 +13,7 @@ report={}
 def summary(x):
     print("PANDAI_RESULT "+json.dumps(x,allow_nan=False),flush=True)
 def mark(label,fn,browser):
-    ctx=browser.new_context(viewport={"width":390,"height":844},accept_downloads=True)
+    ctx=browser.new_context(viewport={"width":390,"height":844},accept_downloads=True,has_touch=label=="touch_keyboard",is_mobile=label=="touch_keyboard")
     page=ctx.new_page()
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
@@ -190,6 +190,34 @@ def portability_audio(p,ctx):
     p.locator("#lock-loop").click();expect(p.locator("#loop-start")).to_be_disabled()
     return {"experimentalProjection":True,"decodedSilenceMs":decode_ms,"playbackLocked":True,"loopMarkersLocked":True}
 
+def touch_keyboard(p,ctx):
+    load(p)
+    controls=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air"]
+    defaults=["-1","0","0","0","0","0"]
+    expect(p.locator("#slider-0")).to_have_value("-1")
+    assert abs(float(p.locator("#slider-1").evaluate("e=>e.parentElement.style.getPropertyValue('--zero-ratio')"))-1/3)<1e-10
+    for i,name in enumerate(controls):
+        slider=p.locator("#slider-"+str(i))
+        expect(slider).to_have_attribute("aria-label",name)
+        slider.focus();slider.press("ArrowRight")
+        v=-.9 if i==0 else .5
+        assert float(slider.input_value())==v
+    expect(p.locator("#value-0")).to_have_text("-0.9 dB/oct")
+    p.locator("#value-1").tap()
+    p.get_by_role("button",name="Bass +",exact=True).tap()
+    expect(p.locator("#slider-1")).to_have_value("1")
+    p.get_by_role("button",name="Bass Reset",exact=True).tap()
+    expect(p.locator("#slider-1")).to_have_value("0")
+    p.locator("#reset").tap()
+    for i,v in enumerate(defaults):expect(p.locator("#slider-"+str(i))).to_have_value(v)
+    p.locator("#undo").tap();expect(p.locator("#slider-5")).to_have_value("0.5")
+    p.locator("#expand").tap();expect(p.locator("#expand")).to_have_attribute("aria-expanded","true")
+    p.locator("#expand").tap()
+    p.locator("#theme").tap();expect(p.locator("html")).to_have_attribute("data-theme","light")
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    p.screenshot(path=str(OUT/"runtime-touch-light.png"),full_page=True)
+    return {"controls":6,"arrowKeys":True,"precisionTap":True,"asymmetricBass":True,"resetUndo":True,"lightTheme":True,"emulatedTouch":True,"screenReaderNotExecuted":True}
+
 def performance(p,ctx):
     startup=[load(p) for _ in range(10)]
     import_iem(p,"CI perf","5128")
@@ -282,7 +310,7 @@ def update_cache(p,ctx):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))

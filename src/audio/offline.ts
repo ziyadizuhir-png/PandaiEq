@@ -19,4 +19,4 @@ export async function decodeFile(file:File){
  requireThat(audio.duration<=300&&audio.numberOfChannels<=2,"Audio too long or unsupported channels");
  return audio;
 }
-export function verifyAudioGate(){return {enabled:false,reason:"Browser/route/true-peak validation incomplete. No audible playback in this phase."}}
+export function verifyAudioGate(){return {enabled:false,reason:"Native browser DSP tested. Owner destination, reference provenance, intersample and physical route gates incomplete. Playback locked."}}
