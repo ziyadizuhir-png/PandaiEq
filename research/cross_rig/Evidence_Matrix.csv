@@ -1,0 +1,15 @@
+id,source,date,url,type,conditions,claim,applicability,limitation,confidence,action
+X1/S5,IEC 60318-4,2010,https://webstore.iec.ch/en/publication/1445,public scope,occluded ear insert 100-10000 Hz,leakage manusia tidak disimulasi,IEM langsung,bukan teks berbayar penuh,tinggi untuk skop,rekod seal
+X2,ITU-T P.57,2021-06,https://www.itu.int/rec/T-REC-P.57-202106-I/en,standard excerpt,Type 4.3,anatomical canal bersama pinna,fixture,edisi ini sahaja,tinggi untuk definisi,asingkan pinna dan simulator
+X3/S21,HBK High-frequency HATS,undated,https://www.hbkworld.com/en/knowledge/resource-center/articles/high-frequency-hats,manufacturer,HATS,simulasi telinga purata termasuk frekuensi tinggi,alat,tiada bukti padanan individu,sederhana,simpan varian
+X4,Jønsson et al,2018-11-08,https://arxiv.org/abs/1811.03389,preprint abstract,32 dewasa hingga 20 kHz,impedans manusia dibanding IEC711,mekanisme,bukan dataset FR IEM,sederhana,elak satu offset
+X5,Neely dan Gorga,1998-11,https://doi.org/10.1121/1.423876,JASA abstract,61 subjek dua depth ER-10C,refleksi mengubah tekanan mengikut posisi,insert earphone,bukan 5128 vs 711,tinggi bagi mekanisme,ulang pemasangan
+X6/S20,Olive et al AES 157 paper 10193,2024-10,https://aes.org/publications/elibrary-page/22696.pdf,peer reviewed convention section 2 Fig 1-2,20 model Type 3.3 dan 4.3 lima ulangan,beza bergantung model dan frekuensi,IEM langsung,dominan dynamic dan tiada fail mentah diperoleh,tinggi untuk perbandingan itu,tolak fungsi universal
+X7,Listener The Shape of IEMs to Come,2023,https://headphones.com/blogs/features/the-shape-of-iems-to-come,technical article,Delta targets dan contoh Timeless,pendekatan delta komuniti,IEM,tidak mengesahkan eksport pengguna,sederhana,uji D
+X8,Headphones.com Reviewers Guide,2024,https://headphones.com/blogs/features/a-reviewers-guide-to-understanding-graphs-the-b-k-5128-edition,secondary,Squiglink pelbagai operator,clone 711 lazim dalam agregat,IEM,tidak menetapkan rig fail,rendah untuk fail,asing operator
+X9,YAAP extractor,pin,https://github.com/Shewiiii/YetAnotherAudioProject/blob/0b834ab6e62c5df3ecd25eca01196bc4386aeec1/scripts/extract_active_phones_fr.js,source,activeCurves atau rawChannels atau channels,beberapa sumber mungkin,IEM,tiada log per fail,rendah bagi identiti rig,Tier D
+X10,Squiglink Lab,pin,https://github.com/squiglink/lab/tree/9ff842c539b058cc726207b689c904c9efff75fd,source plus test,parser dan interpolator,dua token angka,portability,UI deployment belum diuji,tinggi bagi pin,sidecar
+X11,Pandai pilot,2026-12-26,../../references/jm1-df-pilot-v1/manifest.json,manifest hash,dua fail 480 titik,tilt dan bass dilabel sudah termasuk,anchor,asal tidak lengkap,tinggi bagi bytes sahaja,graph only
+X12,WP16,2026-12-27,Experiment_Results.csv,paired proxy,18 Tier D,ralat setempat kekal besar,IEM,rig dan unit confounded,deskriptif,abstain
+X13,WP16,2026-12-27,benchmarks/peq.csv,offline Node,90 fit,fit sendiri boleh mengelirukan,IEM proxy,tiada playback,deskriptif,native dahulu
+X14,WP16,2026-12-27,tests/check.ts,numerical,122 langkah tunggal,delta digital sama pada dua anchor,control basis,tiada pendengaran,tinggi untuk algebra,graph sahaja

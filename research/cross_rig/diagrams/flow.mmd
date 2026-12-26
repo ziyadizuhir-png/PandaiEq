@@ -1,0 +1,15 @@
+flowchart TD
+ M[FR asal] --> V{Metadata dan anchor}
+ V -->|Tiada| S[Graf sumber sahaja]
+ V -->|Sesuai| N[Measurement native]
+ P[Enam kawalan] --> R[Target khusus rig]
+ V -->|Eksperimen| R
+ R --> G{Gate dan persetujuan}
+ G -->|Belum| D[Draf graf sahaja]
+ G -->|Lulus kelak| J[Compose sekali]
+ N --> J
+ C[Calibration tempatan disahkan] --> J
+ J --> F[Fit dan uji destinasi]
+ F --> Q{Semakan}
+ Q -->|Gagal| B[Rollback]
+ Q -->|Lulus| A[Semakan audio berasingan]
