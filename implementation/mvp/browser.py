@@ -29,7 +29,7 @@ def mark(label,fn,browser):
     finally:ctx.close()
     summary({label:report[label]})
 def load(p):
-    t=time.perf_counter();p.goto(BASE+"/");p.locator("#slider-5").wait_for(timeout=15000)
+    t=time.perf_counter();p.goto(BASE+"/");p.locator("html[data-ready=true]").wait_for(timeout=15000,state="attached")
     return (time.perf_counter()-t)*1000
 def go(p,name):
     p.locator("nav [data-go='"+name+"']").click()
@@ -131,7 +131,7 @@ def ui_storage(p,ctx):
     expect(p.locator("#toast")).to_contain_text("Saved locally")
     go(p,"sound");answer(p,"CI manual sound");p.locator("#revision").click()
     expect(p.locator("#revisions")).to_contain_text("CI manual sound")
-    p.reload();p.locator("#slider-5").wait_for();go(p,"iems")
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");go(p,"iems")
     expect(p.locator("#iem-list")).to_contain_text("CI native 5128")
     p.locator(".record").filter(has_text="CI native 5128").get_by_text("Tune",exact=True).click()
     expect(p.locator("#slider-1")).to_have_value("1")
@@ -153,7 +153,7 @@ def ui_storage(p,ctx):
     assert cas
     # Deliberately corrupt local state digest and verify fail closed on reload.
     p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();await writeLibrary({...r,digest:'bad'},r.revision)}""")
-    p.reload();p.locator("#slider-5").wait_for()
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached")
     expect(p.locator("#toast")).to_contain_text("Library integrity mismatch")
     go(p,"iems");expect(p.locator("#iem-list")).not_to_contain_text("CI native 5128")
     return {"startupMs":start,"debouncedFitMs":fit_ms,"unknownAndMismatchBlocked":True,"savedRestoredDeleted":True,"backupRestore":True,"transactionCAS":True,"corruptionDetected":True,"quotaNotExecuted":True}
@@ -190,6 +190,51 @@ def portability_audio(p,ctx):
     p.locator("#lock-loop").click();expect(p.locator("#loop-start")).to_be_disabled()
     return {"experimentalProjection":True,"decodedSilenceMs":decode_ms,"playbackLocked":True,"loopMarkersLocked":True}
 
+def performance(p,ctx):
+    startup=[load(p) for _ in range(10)]
+    import_iem(p,"CI perf","5128")
+    graph=[]
+    for i in range(20):
+        graph.append(p.evaluate("""v=>{const t=performance.now();const e=document.querySelector('#slider-1');e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));return performance.now()-t}""", (i%7)*.5))
+    fits=[]
+    for i in range(10):
+        t=time.perf_counter();set_slider(p,2,(i%5)*.5);p.locator("#fit").click();d=fit_wait(p)
+        assert d["controls"][2]==(i%5)*.5 and len(d["filters"])<=10
+        fits.append((time.perf_counter()-t)*1000)
+    decode=[]
+    go(p,"tune");p.locator("#dock [data-go='listen']").click()
+    for i in range(10):
+        buf=io.BytesIO()
+        with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(48000);f.writeframes(bytes((48000+i*480)*2))
+        t=time.perf_counter();p.locator("#music").set_input_files({"name":f"CI-{i}.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
+        expect(p.locator("#track-label")).to_contain_text(f"CI-{i}.wav")
+        decode.append((time.perf_counter()-t)*1000)
+    def stats(v):
+        return {"n":len(v),"p50ms":float(np.percentile(v,50)),"p95ms":float(np.percentile(v,95))}
+    # Includes Playwright round-trips/waits except graph synchronous dispatch.
+    return {"startup":stats(startup),"graphDispatch":stats(graph),"fitButtonToResult":stats(fits),"decodeFileToLabel":stats(decode),"fixture":"synthetic pilot curve, short silent WAV","desktopEmulation":True}
+
+def target_import(p,ctx):
+    load(p);import_iem(p,"CI native source","5128")
+    set_slider(p,1,2);go(p,"sound");p.locator("#sound [data-go='export']").click()
+    profile,_=download(p,"#json");txt,_=download(p,"#txt")
+    go(p,"sound")
+    p.locator("#target-text").set_input_files({"name":"CI-target.txt","mimeType":"text/plain","buffer":txt})
+    expect(p.locator("#target-text-status")).to_contain_text("graph only")
+    expect(p.locator("#sound-graph path")).to_have_count(1)
+    p.locator("#sound [data-go='backup']").click()
+    p.locator("#restore-file").set_input_files({"name":"CI-profile.json","mimeType":"application/json","buffer":profile})
+    expect(p.locator("#restore-status")).to_contain_text("Restored locally")
+    go(p,"sound");expect(p.locator("#revisions")).to_contain_text("Imported manual preference")
+    import_iem(p,"CI native destination","5128")
+    go(p,"sound");p.locator("#revisions .record").filter(has_text="Imported manual preference").get_by_text("Restore revision").click()
+    go(p,"iems");answer(p,"")
+    p.locator(".record").filter(has_text="CI native destination").get_by_text("Apply saved My Sound").click()
+    expect(p.locator("#slider-1")).to_have_value("2")
+    p.locator("#fit").click();d=fit_wait(p)
+    assert d["authorized"] is False and d["controls"][1]==2 and len(d["filters"])<=10
+    return {"unannotatedGraphOnly":True,"profileRoundtrip":True,"explicitNativeTargetDraft":True}
+
 def lifecycle(p,ctx):
     load(p)
     x=p.evaluate((HERE/"browser-player.js").read_text())
@@ -199,11 +244,11 @@ def lifecycle(p,ctx):
 def offline(p,ctx):
     load(p);import_iem(p,"CI offline","5128")
     p.evaluate("Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('SW timeout')),12000))])")
-    p.reload();p.locator("#slider-5").wait_for()
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached")
     p.wait_for_function("!!navigator.serviceWorker.controller")
     cache=p.evaluate("caches.keys()");assert any(k.startswith("pandai-mvp-") for k in cache)
     assert p.evaluate("fetch('./manifest.webmanifest').then(r=>r.json()).then(m=>m.display==='standalone'&&m.scope==='./')")
-    ctx.set_offline(True);p.reload();p.locator("#slider-5").wait_for()
+    ctx.set_offline(True);p.reload();p.locator("html[data-ready=true]").wait_for(state="attached")
     go(p,"iems");p.locator(".record").filter(has_text="CI offline").get_by_text("Tune",exact=True).click()
     set_slider(p,1,.5);p.locator("#fit").click();d=fit_wait(p)
     assert d["authorized"] is False
@@ -211,10 +256,33 @@ def offline(p,ctx):
     data,_=download(p,"#txt");assert len(data.strip().splitlines())==480
     return {"registered":True,"offlineReload":True,"offlineLibrary":True,"offlineFitAndExport":True,"cacheNames":cache,"installabilityNotExecuted":True}
 
+def update_cache(p,ctx):
+    load(p)
+    p.evaluate("navigator.serviceWorker.ready")
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached")
+    p.wait_for_function("!!navigator.serviceWorker.controller")
+    old=p.evaluate("caches.keys()")
+    original=(ROOT/"dist/sw.js").read_text()
+    version=next(k for k in old if k.startswith("pandai-mvp-"))
+    candidate=version+"-ci-update"
+    try:
+        (ROOT/"dist/sw.js").write_text(original.replace(version,candidate,1))
+        p.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
+        p.wait_for_function("navigator.serviceWorker.getRegistration().then(r=>r.waiting?.state==='installed')",timeout=15000)
+        p.close()
+        # The previous worker is allowed to retire naturally when no client remains.
+        q=ctx.new_page();q.goto(BASE+"/manifest.webmanifest")
+        q.wait_for_function("(k)=>caches.keys().then(a=>a.includes(k)&&a.filter(x=>x.startsWith('pandai-mvp-')).length===1)",arg=candidate,timeout=15000)
+        load(q)
+        q.wait_for_function("!!navigator.serviceWorker.controller")
+        ctx.set_offline(True);q.reload();q.locator("html[data-ready=true]").wait_for(state="attached")
+        return {"oldCacheRetired":True,"newCacheActive":True,"offlineAfterUpdate":True}
+    finally:(ROOT/"dist/sw.js").write_text(original)
+
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("offline",offline)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))

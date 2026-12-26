@@ -140,7 +140,7 @@ export class CandidatePlayer{
   const bounds=validateLoop(start,end,this.track.length,this.sampleRate);
   const clip=this.ctx.createBuffer(this.track.numberOfChannels,bounds.hi-bounds.lo,this.sampleRate);
   for(let c=0;c<clip.numberOfChannels;c++)clip.copyToChannel(loopSlice(this.track.getChannelData(c),bounds.lo,bounds.hi,this.sampleRate),c);
-  await this.change(()=>{this.bounds=bounds;this.clip=clip;if(this.cursor<start||this.cursor>=end)this.cursor=bounds.lo/this.sampleRate});
+  await this.change(()=>{this.bounds=bounds;this.clip=clip;if(this.cursor<bounds.lo/this.sampleRate||this.cursor>=bounds.hi/this.sampleRate)this.cursor=bounds.lo/this.sampleRate});
  }
  async clearLoop(){await this.change(()=>{this.bounds=null;this.clip=null})}
  setVolume(v:number){
