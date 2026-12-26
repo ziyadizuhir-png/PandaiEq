@@ -62,7 +62,7 @@ save('overlap','Fc Q grid a b r warmth_unique_rms max_abs',out)
 
 def unpack(z):
     return np.column_stack((np.exp(z[::3]),z[1::3],np.exp(z[2::3])))
-def fit(y,n,method='TRF',weights=w):
+def fit(y,n,method='TRF',weights=w,budget=100):
     start=time.perf_counter()
     # Select centres by forward weighted projection, then refit gains together
     grid=np.geomspace(25,16000,55)
@@ -88,7 +88,7 @@ def fit(y,n,method='TRF',weights=w):
         return np.r_[sw*(db((b[:,:3]@E)/(b[:,3:]@E)).sum(0)-y),.025*z[1::3]]
     status='init'
     if method=='TRF':
-        r=least_squares(err,z,bounds=(lo,hi),max_nfev=100,ftol=1e-6)
+        r=least_squares(err,z,bounds=(lo,hi),max_nfev=budget,ftol=1e-6)
         z,status=r.x,r.status
     if method=='LBFGSB':
         r=minimize(lambda p:sum(err(p)**2),z,bounds=list(zip(lo,hi)),method='L-BFGS-B',options={'maxiter':100})
