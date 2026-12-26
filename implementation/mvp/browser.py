@@ -1,49 +1,215 @@
-"""Run after npm run build and node scripts/serve.mjs. No audible audio."""
-from playwright.sync_api import sync_playwright
-import json, os, pathlib
-with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
-    context=browser.new_context(viewport={"width":390,"height":844})
-    page=context.new_page()
+"""Browser CI. Synthetic fixtures only, no real-time destination/audio output."""
+import io, json, os, pathlib, time, traceback, wave, struct
+import numpy as np
+from scipy.signal import sosfreqz,sosfilt,resample_poly
+from playwright.sync_api import sync_playwright, expect
+
+BASE="http://127.0.0.1:4173"
+HERE=pathlib.Path(__file__).resolve().parent
+OUT=pathlib.Path(os.getenv("PANDAI_ARTIFACTS",str(HERE/"artifacts")))
+OUT.mkdir(parents=True,exist_ok=True)
+ROOT=HERE.parents[1]
+report={}
+def summary(x):
+    print("PANDAI_RESULT "+json.dumps(x,allow_nan=False),flush=True)
+def mark(label,fn,browser):
+    ctx=browser.new_context(viewport={"width":390,"height":844},accept_downloads=True)
+    page=ctx.new_page()
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
-    page.goto("http://127.0.0.1:4173/")
-    page.locator("#slider-5").wait_for()
+    try:
+        result=fn(page,ctx) or {}
+        assert not errors,errors
+        report[label]={"status":"PASS",**result}
+    except Exception as e:
+        report[label]={"status":"FAIL","error":str(e),"pageErrors":errors}
+        traceback.print_exc()
+        try:page.screenshot(path=str(OUT/(label+"-failure.png")),full_page=True)
+        except Exception:pass
+    finally:ctx.close()
+    summary({label:report[label]})
+def load(p):
+    t=time.perf_counter();p.goto(BASE+"/");p.locator("#slider-5").wait_for(timeout=15000)
+    return (time.perf_counter()-t)*1000
+def go(p,name):
+    p.locator("nav [data-go='"+name+"']").click()
+    expect(p.locator("#"+name)).to_be_visible()
+def fixture(family):
+    return (ROOT/"references/jm1-df-pilot-v1"/f"jm1-df-{family}-tilt-n1-b105-p2.txt").read_bytes()
+def import_iem(p,name,family,reviewed=True,mismatch=False):
+    go(p,"iems");p.locator("#iems [data-go='import']").first.click()
+    p.locator("#model").fill(name);p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture(family)})
+    p.locator("#rig").select_option(family if reviewed or mismatch else "")
+    if mismatch:p.locator("#reference").select_option("jm1-df-pilot-v1-"+("711" if family=="5128" else "5128"))
+    else:p.locator("#reference").select_option("jm1-df-pilot-v1-"+family)
+    if not p.locator("#import-form details").evaluate("e=>e.open"):p.locator("#import-form details summary").click()
+    p.locator("#source").fill("SYNTHETIC CI fixture; pilot bytes reused")
+    p.locator("#units").select_option("Hz-dB")
+    if reviewed or mismatch:
+        for field in ["env-standard","env-simulator","env-pinna","env-database","env-procedure","env-operator","env-smoothing","env-level","fixture","cal-ver","transform","fit-note"]:
+            p.locator("#"+field).fill("synthetic CI "+field)
+        p.locator("#seal").select_option("ok")
+        p.locator("#evidence").fill("Automated test only; no actual owner review or measured rig.")
+        p.locator("#attest").check()
+    p.locator("#import-form [type=submit]").click()
+    expect(p.locator("#current")).to_have_text(name,timeout=15000)
+    expect(p.locator("#tune")).to_be_visible()
+    if reviewed and not mismatch:expect(p.locator("#fit")).to_be_enabled()
+    else:expect(p.locator("#fit")).to_be_disabled()
+def set_slider(p,i,value):
+    p.locator("#slider-"+str(i)).evaluate("(e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))}",value)
+def fit_wait(p):
+    p.wait_for_function("document.querySelector('#tune-status').textContent.startsWith('Draf numerik')",timeout=35000)
+    return json.loads(p.locator("#diag").text_content())
+def download(p,selector):
+    with p.expect_download() as info:p.locator(selector).click()
+    d=info.value
+    return pathlib.Path(d.path()).read_bytes(),d.suggested_filename
+def answer(p,value):
+    p.once("dialog",lambda d:d.accept(value) if d.type=="prompt" else d.accept())
+
+def dsp(p,ctx):
+    load(p)
+    x=p.evaluate((HERE/"browser-dsp.js").read_text())
+    vals=[]
+    for c in x["cases"]:
+        _,h=sosfreqz(c["sos"],worN=c["hz"],fs=c["fs"])
+        d=float(np.max(np.abs(20*np.log10(abs(h))-c["db"])))
+        a=float(np.max(np.abs(np.angle(np.exp(1j*(np.angle(h)-c["phase"]))))))
+        inp=np.zeros(len(c["pcm"]));inp[0]=np.float32(.1)
+        m=float(np.max(np.abs(sosfilt(c["sos"],inp)-c["pcm"])))
+        vals.append({**{k:v for k,v in c.items() if k not in ("sos","hz","db","phase","pcm")},"scipyDb":d,"scipyPhase":a,"scipyPCM":m})
+    stress=[]
+    for c in x["stress"]:
+        proxy=float(np.max(np.abs(resample_poly(c["pcm"],8,1))))
+        stress.append({**{k:v for k,v in c.items() if k!="pcm"},"oversampled8xProxy":proxy})
+    transitions=[]
+    for c in x["transitions"]:
+        proxy=float(np.max(np.abs(resample_poly(c["pcm"],8,1))))
+        transitions.append({**{k:v for k,v in c.items() if k!="pcm"},"oversampled8xProxy":proxy})
+    evidence={"cases":vals,"stress":stress,"transitions":transitions,"proxyNotCertifiedTruePeak":True}
+    (OUT/"dsp-metrics.json").write_text(json.dumps(evidence,indent=2))
+    for c in vals:assert max(c["maxDb"],c["scipyDb"])<=.1 and max(c["maxPhase"],c["scipyPhase"])<=.02 and max(c["pcmError"],c["scipyPCM"])<=1e-4,c
+    for c in stress:assert c["peak"]<=c["sampleBound"]+1e-5 and c["oversampled8xProxy"]<.5 and c["stereoError"]<=1e-6,c
+    for c in transitions:assert max(abs(c[k]) for k in ["aEnd","aStart","bStart","bEnd"])<=1e-5 and c["oversampled8xProxy"]<.5,c
+    return {"staticCases":len(vals),"stressCases":len(stress),"transitionCases":len(transitions),
+      "maxDb":max(max(c["maxDb"],c["scipyDb"]) for c in vals),"maxPhase":max(max(c["maxPhase"],c["scipyPhase"]) for c in vals),"maxPCM":max(max(c["pcmError"],c["scipyPCM"]) for c in vals),
+      "stressPeak":max(c["peak"] for c in stress),"stressOversampled8xProxy":max(c["oversampled8xProxy"] for c in stress),
+      "transitionOversampled8xProxy":max(c["oversampled8xProxy"] for c in transitions),"proxyNotCertifiedTruePeak":True}
+
+def viewport(p,ctx):
+    start=load(p);samples=[]
     for w in [320,360,375,390,412,430,1280]:
-        page.set_viewport_size({"width":w,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.screenshot(path=str(pathlib.Path(__file__).parent/f"runtime-{w}.png"))
-    assert not errors,errors
-    result=page.evaluate("""async()=>{
-      const {coefficients,magnitudePhase,quantize}=await import('/src/dsp/biquad.js');
-      const {renderPCM}=await import('/src/audio/offline.js');
-      const cases=[];
-      for(const fs of [44100,48000,96000]){
-       const filters=[{kind:'PK',fc:1500,g:3,q:1.2},{kind:'LS',fc:105,g:5,s:1},{kind:'HS',fc:10000,g:-3,s:1}].map(quantize);
-       for(const bank of [...filters.map(f=>[f]),filters]){
-        const ctx=new OfflineAudioContext(1,fs,fs),input=ctx.createBuffer(1,fs,fs);
-        input.getChannelData(0)[0]=0.1;const src=ctx.createBufferSource();src.buffer=input;
-        let last=src,maxDb=0,maxPhase=0;
-        for(const f of bank){
-         const n=ctx.createBiquadFilter();n.type={PK:'peaking',LS:'lowshelf',HS:'highshelf'}[f.kind];
-         n.frequency.value=f.fc;n.gain.value=f.g;if(f.kind==='PK')n.Q.value=f.q;
-         const hz=Float32Array.from({length:241},(_,i)=>20*1000**(i/240)),m=new Float32Array(hz.length),ph=new Float32Array(hz.length);
-         n.getFrequencyResponse(hz,m,ph);
-         hz.forEach((x,i)=>{const [d,a]=magnitudePhase(coefficients(f,fs),x,fs);maxDb=Math.max(maxDb,Math.abs(20*Math.log10(m[i])-d));maxPhase=Math.max(maxPhase,Math.abs(Math.atan2(Math.sin(ph[i]-a),Math.cos(ph[i]-a))))});
-         last.connect(n);last=n;
-        }
-        last.connect(ctx.destination);src.start();const pcm=(await ctx.startRendering()).getChannelData(0);
-        const oracle=renderPCM(input.getChannelData(0),bank,fs,0).pcm;let pcmError=0,peak=0;
-        pcm.forEach((x,i)=>{pcmError=Math.max(pcmError,Math.abs(x-oracle[i]));peak=Math.max(peak,Math.abs(x))});
-        cases.push({fs,types:bank.map(x=>x.kind),maxDb,maxPhase,pcmError,peak});
-       }
-      }return cases;
-    }""")
-    print(json.dumps(result,indent=2))
-    for r in result:
-        assert r["maxDb"]<=.1 and r["maxPhase"]<=.02 and r["pcmError"]<=1e-4
-    page.evaluate("navigator.serviceWorker.ready")
-    page.reload();page.locator("#slider-5").wait_for()
-    context.set_offline(True);page.reload();page.locator("#slider-5").wait_for()
-    assert not errors,errors
+        p.set_viewport_size({"width":w,"height":844})
+        for name in ["tune","iems","sound"]:
+            go(p,name)
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"),(w,name)
+            p.screenshot(path=str(OUT/f"runtime-{w}-{name}.png"),full_page=True)
+        go(p,"tune")
+        assert p.locator("#slider-0").get_attribute("aria-label")=="Master Tilt"
+        for selector in ["#slider-0","#slider-5","#dock nav button"]:
+            for el in p.locator(selector).all():
+                b=el.bounding_box(); assert b and b["height"]>=40,(w,selector,b)
+        samples.append(w)
+    p.locator("#theme").click()
+    expect(p.locator("html")).to_have_attribute("data-theme","light")
+    return {"widths":samples,"pages":3,"startupMs":start,"minTestedControlHeightCssPx":40,"physicalPhone":False}
+
+def ui_storage(p,ctx):
+    start=load(p)
+    import_iem(p,"CI unknown","5128",False)
+    import_iem(p,"CI mismatch","5128",True,True)
+    import_iem(p,"CI native 5128","5128")
+    p.locator("#fit").click();d=fit_wait(p)
+    assert d["authorized"] is False and len(d["filters"])<=10
+    # edit with fit in flight; another edit must invalidate the first result.
+    t=time.perf_counter();set_slider(p,1,1);set_slider(p,2,.5);set_slider(p,3,-1)
+    d=fit_wait(p);assert d["controls"]==[-1,1,.5,-1,0,0] and len(d["filters"])<=10
+    fit_ms=(time.perf_counter()-t)*1000
+    expect(p.locator("#graph path")).to_have_count(2)
+    p.locator("#saveTune").click()
+    expect(p.locator("#toast")).to_contain_text("Saved locally")
+    go(p,"sound");answer(p,"CI manual sound");p.locator("#revision").click()
+    expect(p.locator("#revisions")).to_contain_text("CI manual sound")
+    p.reload();p.locator("#slider-5").wait_for();go(p,"iems")
+    expect(p.locator("#iem-list")).to_contain_text("CI native 5128")
+    p.locator(".record").filter(has_text="CI native 5128").get_by_text("Tune",exact=True).click()
+    expect(p.locator("#slider-1")).to_have_value("1")
+    go(p,"sound");p.locator("#revisions .record").filter(has_text="CI manual sound").get_by_text("Restore revision").click()
+    p.locator("#sound [data-go='export']").click();txt,name=download(p,"#txt")
+    assert len(txt.strip().splitlines())==480 and "5128" in name
+    js,_=download(p,"#json");profile=json.loads(js)
+    assert profile["profile"]["controls"]==[-1,1,.5,-1,0,0] and profile["autoApply"] is False
+    go(p,"sound");p.locator("#sound [data-go='backup']").click();backup,_=download(p,"#backup-json")
+    assert len(json.loads(backup)["items"])==3 and len(json.loads(backup)["sounds"])==1
+    go(p,"iems");answer(p,"");p.locator(".record").filter(has_text="CI unknown").get_by_text("Delete",exact=True).click()
+    expect(p.locator("#iem-list")).not_to_contain_text("CI unknown")
+    go(p,"sound");p.locator("#sound [data-go='backup']").click();answer(p,"")
+    p.locator("#restore-file").set_input_files({"name":"synthetic-backup.json","mimeType":"application/json","buffer":backup})
+    expect(p.locator("#restore-status")).to_contain_text("Restored locally")
+    go(p,"iems");expect(p.locator("#iem-list")).to_contain_text("CI unknown")
+    # CAS conflict uses actual IDB transaction. Snapshot remains unchanged.
+    cas=p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();let failed=false;try{await writeLibrary({...r,revision:'bad'},'wrong')}catch(e){failed=true}return failed&&JSON.stringify(await readLibrary())===JSON.stringify(r)}""")
+    assert cas
+    # Deliberately corrupt local state digest and verify fail closed on reload.
+    p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();await writeLibrary({...r,digest:'bad'},r.revision)}""")
+    p.reload();p.locator("#slider-5").wait_for()
+    expect(p.locator("#toast")).to_contain_text("Library integrity mismatch")
+    go(p,"iems");expect(p.locator("#iem-list")).not_to_contain_text("CI native 5128")
+    return {"startupMs":start,"debouncedFitMs":fit_ms,"unknownAndMismatchBlocked":True,"savedRestoredDeleted":True,"backupRestore":True,"transactionCAS":True,"corruptionDetected":True,"quotaNotExecuted":True}
+
+def migration(p,ctx):
+    # Seed an actual v1 database before app boot on the same origin.
+    p.goto(BASE+"/manifest.webmanifest")
+    p.evaluate("""async()=>{const {loadRegistry}=await import('/src/domain/registry.js'); const {makeProfile,initial,pilot}=await import('/src/domain/target.js');const refs=await loadRegistry(async path=>(await fetch('/'+path)).text());const v=await makeProfile(refs[0],initial,pilot);await new Promise((ok,no)=>{const r=indexedDB.open('pandai-eq-personal',1);r.onupgradeneeded=()=>r.result.createObjectStore('snapshots');r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('snapshots','readwrite'),s=tx.objectStore('snapshots');s.put({schema:1,profile:v,notes:'CI legacy',sessions:[]},v.id);s.put(v.id,'active');tx.oncomplete=()=>{db.close();ok()};tx.onerror=()=>no(tx.error)}})}""")
+    load(p);go(p,"sound");expect(p.locator("#revisions")).to_contain_text("Legacy profile")
+    res=p.evaluate("""async()=>{const {readActive,readLibrary}=await import('/src/storage/profiles.js');const a=await readActive(),r=await readLibrary();return {old:a.notes,anchor:r.sounds[0].anchor,items:r.items.length}}""")
+    assert res=={"old":"CI legacy","anchor":None,"items":0},res
+    return {"v1ToV2":True,"legacyPreserved":True,"unknownAnchor":True}
+
+def portability_audio(p,ctx):
+    load(p);import_iem(p,"CI 5128","5128");go(p,"sound")
+    answer(p,"CI source");p.locator("#revision").click();expect(p.locator("#revisions")).to_contain_text("CI source")
+    import_iem(p,"CI 711","711");go(p,"sound")
+    p.locator("#revisions .record").filter(has_text="CI source").get_by_text("Restore revision").click()
+    p.locator("#project-dest").select_option(label="CI 711 · jm1-df-pilot-v1-711")
+    p.locator("#project").click();expect(p.locator("#toast")).to_contain_text("consent")
+    p.locator("#project-consent").check();p.locator("#project").click()
+    expect(p.locator("#project-status")).to_contain_text("Experimental target")
+    expect(p.locator("#project-export")).to_be_enabled()
+    # WAV is a short generated silence fixture, no music or external media.
+    buf=io.BytesIO()
+    with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(48000);f.writeframes(bytes(48000*2))
+    go(p,"tune");p.locator("#dock [data-go='listen']").click()
+    t=time.perf_counter();p.locator("#music").set_input_files({"name":"CI-silence.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
+    expect(p.locator("#track-label")).to_contain_text("1.00 s")
+    decode_ms=(time.perf_counter()-t)*1000
+    expect(p.locator("#dock [aria-label='Playback blocked']")).to_be_disabled()
+    expect(p.locator("#ab-a")).to_be_disabled()
+    p.locator("#loop-start").evaluate("(e)=>{e.value='.6';e.dispatchEvent(new Event('input'))}")
+    p.locator("#lock-loop").click();expect(p.locator("#loop-start")).to_be_disabled()
+    return {"experimentalProjection":True,"decodedSilenceMs":decode_ms,"playbackLocked":True,"loopMarkersLocked":True}
+
+def offline(p,ctx):
+    load(p);import_iem(p,"CI offline","5128")
+    p.evaluate("Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('SW timeout')),12000))])")
+    p.reload();p.locator("#slider-5").wait_for()
+    p.wait_for_function("!!navigator.serviceWorker.controller")
+    cache=p.evaluate("caches.keys()");assert any(k.startswith("pandai-mvp-") for k in cache)
+    assert p.evaluate("fetch('./manifest.webmanifest').then(r=>r.json()).then(m=>m.display==='standalone'&&m.scope==='./')")
+    ctx.set_offline(True);p.reload();p.locator("#slider-5").wait_for()
+    go(p,"iems");p.locator(".record").filter(has_text="CI offline").get_by_text("Tune",exact=True).click()
+    set_slider(p,1,.5);p.locator("#fit").click();d=fit_wait(p)
+    assert d["authorized"] is False
+    go(p,"sound");p.locator("#sound [data-go='export']").click()
+    data,_=download(p,"#txt");assert len(data.strip().splitlines())==480
+    return {"registered":True,"offlineReload":True,"offlineLibrary":True,"offlineFitAndExport":True,"cacheNames":cache,"installabilityNotExecuted":True}
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
+    print("BROWSER_VERSION",browser.version,flush=True)
+    for label,fn in [("DSP",dsp),("viewports",viewport),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("offline",offline)]:
+        mark(label,fn,browser)
     browser.close()
+(OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))
+assert all(x["status"]=="PASS" for x in report.values()),report

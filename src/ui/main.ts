@@ -1,7 +1,7 @@
 import {loadRegistry,compatibility} from "../domain/registry.ts";
 import {parseFR,aligned,interp,validateMeasurement,sha} from "../domain/fr.ts";
 import type {Measurement,Rig} from "../domain/fr.ts";
-import {initial,pilot,ranges,target,targetGrid,renderText,makeProfile,restoreProfile,compose,trainingGrid,validationGrid} from "../domain/target.ts";
+import {initial,pilot,ranges,target,targetGrid,renderText,makeProfile,restoreProfile} from "../domain/target.ts";
 import type {Six,Profile,Basis} from "../domain/target.ts";
 import type {FitResult} from "../dsp/optimizer.ts";
 import {verifyAudioGate,decodeFile,renderPCM} from "../audio/offline.ts";
@@ -52,7 +52,7 @@ async function decodeLibrary(raw:any){
  return {ii,ss}
 }
 
-const guard=new RevisionGuard<FitResult>();let worker:Worker|null=null,result:FitResult|null=null,fitTimer=0;
+const guard=new RevisionGuard<FitResult>();let worker:Worker|null=null,result:FitResult|null=null,fitTimer=0,debounce=0,autoFitItem:string|null=null;
 let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number;kind:string}[]=[],selected:string|null=null;
 let locked=false,loop=[0,12],suggestion=false,condition="A",blind=false;
 const calibrationPages=new Set(["calibration","sweep","markers","refinement","repeatability","calmusic","calresult"]);
@@ -71,11 +71,11 @@ document.querySelectorAll<HTMLElement>("[data-go]").forEach(b=>b.onclick=()=>go(
 document.querySelector(".wordmark")!.addEventListener("click",e=>{e.preventDefault();go("tune")});
 function toggleTheme(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"dark":"light";$("theme").setAttribute("aria-label",document.documentElement.dataset.theme==="light"?"Tema gelap":"Tema cerah")}
 click("theme",toggleTheme);click("settings-theme",toggleTheme);
-function invalidate(){generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);result=null;graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
+function invalidate(){generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);result=null;graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
 function snapshot(){history.push({z,ref,basis,parent,current});if(history.length>100)history.shift()}
 const names=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air"],desc=["Overall balance","Tambahan · 105 Hz","Body · 300 Hz","Presence · 2 kHz","Detail · 5 kHz","Upper · 10 kHz"];
 const fmt=(n:number,i:number)=>(n>0?"+":"")+n.toFixed(1)+(i===0?" dB/oct":" dB");
-function adjust(i:number,v:number,remember=true){if(remember)snapshot();invalidate();const next=[...z];next[i]=Math.max(ranges[i][0],Math.min(ranges[i][1],Math.round(v*(i===0?10:2))/(i===0?10:2)));z=next as unknown as Six;render()}
+function adjust(i:number,v:number,remember=true){if(remember)snapshot();invalidate();const next=[...z];next[i]=Math.max(ranges[i][0],Math.min(ranges[i][1],Math.round(v*(i===0?10:2))/(i===0?10:2)));z=next as unknown as Six;render();scheduleFit()}
 names.forEach((name,i)=>{
  const row=document.createElement("div");row.className="control"+(i===0?" master":"");
  const label=document.createElement("label");label.htmlFor="slider-"+i;label.textContent=name;const sm=document.createElement("small");sm.textContent=desc[i];label.append(sm);
@@ -88,8 +88,8 @@ names.forEach((name,i)=>{
  let drag=false;s.addEventListener("pointerdown",()=>{snapshot();drag=true});s.addEventListener("pointerup",()=>drag=false);s.addEventListener("pointercancel",()=>drag=false);s.oninput=()=>adjust(i,Number(s.value),!drag);
  row.append(label,track,value);$("sliders").append(row,panel)
 });
-click("undo",()=>{const h=history.pop();if(!h)return;invalidate();if(current!==h.current||ref.id!==h.ref.id){markers=[];selected=null;set("marker-count","0")}({z,ref,basis,parent,current}=h);render()});
-click("reset",()=>{snapshot();invalidate();z=initial;basis=pilot;render()});
+click("undo",()=>{const h=history.pop();if(!h)return;invalidate();if(current!==h.current||ref.id!==h.ref.id){markers=[];selected=null;set("marker-count","0")}({z,ref,basis,parent,current}=h);render();scheduleFit()});
+click("reset",()=>{snapshot();invalidate();z=initial;basis=pilot;render();scheduleFit()});
 function svgEl(tag:string,a:Record<string,string>){const v=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,x]of Object.entries(a))v.setAttribute(k,x);return v}
 function graph(id:string,rr=ref,zz=z,bb=basis){const svg=$(id) as unknown as SVGSVGElement,ht=id==="graph"?($("graph").parentElement!.classList.contains("expanded")?210:108):170;
  svg.setAttribute("viewBox","0 0 360 "+ht);
@@ -129,9 +129,9 @@ $("import-form").addEventListener("submit",async e=>{e.preventDefault();const op
  const measurement:Measurement={curve,rig:val("rig")?rig:null,...fields},review=attest?{referenceId:selectedRef.id,hash:selectedRef.curve.hash,rig,note,personalAttestation:true as const}:undefined;
  validateMeasurement(measurement);const c=await inspectEnvironment(environment,selectedRef,measurement,review);if(op!==generation||page!=="import")return;
  const same=ref.id===selectedRef.id;const item:Item={id:crypto.randomUUID(),measurement,environment,anchor:c.anchor,notes:"",review:c.anchor?review:undefined,referenceId:selectedRef.id,controls:initial,basis:pilot,parent:null};
- await persist([...items,item],revisions);if(op!==generation)return;selectItem(item);set("import-status","FR imported · "+c.state);go("tune");toast(c.anchor?"Owner reviewed draft only":"Graph only · metadata or compatibility unresolved")
+ await persist([...items,item],revisions);if(op!==generation)return;selectItem(item);($("import-form") as HTMLFormElement).reset();($("import-form").querySelector("details") as HTMLDetailsElement).open=false;rigNote();set("import-status","FR imported · "+c.state);go("tune");toast(c.anchor?"Owner reviewed draft only":"Graph only · metadata or compatibility unresolved")
  }catch(e){set("import-status",String(e))}});
-function selectItem(item:Item){snapshot();invalidate();if(current!==item.id){markers=[];selected=null;set("marker-count","0")}current=item.id;ref=registry.find(r=>r.id===item.referenceId)!;z=item.controls;basis=item.basis;parent=item.parent;render()}
+function selectItem(item:Item){snapshot();invalidate();autoFitItem=null;if(current!==item.id){markers=[];selected=null;set("marker-count","0")}current=item.id;ref=registry.find(r=>r.id===item.referenceId)!;z=item.controls;basis=item.basis;parent=item.parent;render()}
 function makeButton(text:string,fn:()=>unknown){const b=document.createElement("button");b.textContent=text;b.onclick=async()=>{try{await fn()}catch(e){toast(String(e))}};return b}
 function renderItems(){const box=$("iem-list");box.replaceChildren();if(!items.length){const p=document.createElement("p");p.textContent="Tiada profil. Import FR untuk bermula.";box.append(p)}
  for(const i of items){const d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=i.measurement.model;const p=document.createElement("small");p.textContent=(i.anchor?"Reviewed experimental · ":"Graph only · ")+i.referenceId;
@@ -139,16 +139,24 @@ function renderItems(){const box=$("iem-list");box.replaceChildren();if(!items.l
  makeButton("Apply saved My Sound",async()=>{const sound=revisions.find(v=>v.profile.id===parent);if(!sound||!equalAnchor(sound.anchor,i.anchor)){toast("Restore a matching saved My Sound first");return}if(!confirm("Apply manual preference as draft?"))return;const next={...i,controls:sound.profile.controls,basis:pilot,parent:sound.profile.id};await persist(items.map(v=>v===i?next:v),revisions);selectItem(next);go("tune")}),
  makeButton("Delete",async()=>{if(!confirm("Delete IEM and linked environment associations?"))return;await persist(items.filter(v=>v!==i),revisions.map(v=>equalAnchor(v.anchor,i.anchor)&&!items.some(k=>k!==i&&equalAnchor(k.anchor,i.anchor))?{...v,anchor:null}:v));if(current===i.id){current=null;invalidate()}history=[];renderItems()}));box.append(d)}
 }
-click("fit",()=>{const item=items.find(i=>i.id===current);if(!item?.anchor)return;invalidate();
- const rows=compose(ref,item.measurement,z,basis,item.review,trainingGrid()),dense=compose(ref,item.measurement,z,basis,item.review,validationGrid()),rev=guard.begin();
+function scheduleFit(){
+ if(!current||autoFitItem!==current||!items.find(i=>i.id===current)?.anchor)return;
+ clearTimeout(debounce);set("tune-status","Perubahan sasaran · draf sedang menunggu.");
+ debounce=window.setTimeout(()=>{try{startFit()}catch(e){invalidate();set("tune-status",String(e))}},180);
+}
+function startFit(){
+ const item=items.find(i=>i.id===current);if(!item?.anchor)return;
+ invalidate();const rev=guard.begin();
  const w=new Worker(new URL("../workers/fit.ts",import.meta.url),{type:"module"});worker=w;set("tune-status","Mengoptimum draf offline…");
  const fail=(message:string)=>{if(worker!==w)return;invalidate();set("tune-status",message)};
  fitTimer=window.setTimeout(()=>fail("Fit timeout · tiada hasil"),30000);
  w.onerror=()=>fail("Worker error · tiada hasil");
  w.onmessage=e=>{if(worker!==w||e.data.revision!==guard.current())return;if(e.data.error){fail(e.data.error);return}clearTimeout(fitTimer);w.terminate();worker=null;if(!guard.commit(rev,e.data.result))return;result=e.data.result;set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph")};
- w.postMessage({revision:rev,rows,dense,options:{fs:48000,slots:10,mixed:false,budget:6500}});
-});
-function renderDiagnostics(){set("diag",result?JSON.stringify({authorized:false,fs:48000,...result},null,2):"Tiada fit terkini. Playback dan hardware export blocked.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
+ // Structured clone snapshots; composition and optimization both run off the UI thread.
+ w.postMessage({revision:rev,domain:{ref,measurement:item.measurement,controls:z,basis,review:item.review},options:{fs:48000,slots:10,mixed:false,budget:6500}});
+}
+click("fit",()=>{autoFitItem=current;startFit()});
+function renderDiagnostics(){set("diag",result?JSON.stringify({authorized:false,fs:48000,controls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result},null,2):"Tiada fit terkini. Playback dan hardware export blocked.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
 function download(name:string,t:string){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download=name;a.click();window.setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 for(const id of ["diagnostic-export","diagnostic-export2"])click(id,()=>{if(result)download("PandaiEQ-diagnostic.json",JSON.stringify({authorized:false,reference:ref.id,referenceHash:ref.curve.hash,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,environmentHash:items.find(i=>i.id===current)?.anchor?.environmentHash,fs:48000,controls:z,result},null,2))});
 click("txt",()=>download("PandaiEQ-"+ref.family+"-Target.txt",renderText(targetGrid,target(ref,z,basis))));
