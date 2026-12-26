@@ -6,7 +6,15 @@ IEM-first · Naturalness-driven · Evidence-based · Personalized
 
 Pandai EQ is a research-driven project for intelligent, personalized in-ear monitor (IEM) equalization. Its goal is to make accurate and meaningful sound adjustments accessible without requiring users to understand parametric filters, frequency response or DSP.
 
-> **Project status:** Research and design. The features and technical specifications below are planned, not claims of a completed or scientifically validated application.
+> **Project status:** Phase 6B, partial functional MVP. Browser-tested numerical DSP, manual target, profile persistence and offline workflow are available in PR #7. Owner audible playback remains locked due to reference provenance and physical-route/true-peak safety gates. No sweep tones, automatic learning or raw cross-rig conversion. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP instructions](implementation/mvp/README.md).
+
+```sh
+npm test
+npm run build
+node scripts/serve.mjs
+```
+
+Open http://127.0.0.1:4173 locally. For smartphone testing use the CI static-build artifact on a trusted HTTPS host as described in the [owner acceptance test](implementation/mvp/OWNER_ACCEPTANCE_TEST.md). The future features below remain planned.
 
 ## Product philosophy
 
@@ -115,7 +123,7 @@ Initial open-source investigation candidates include AutoEq, CamillaDSP, Equaliz
 | Music import | File API |
 | Distribution | Local-first PWA |
 
-This stack is provisional. Verify exact biquad and shelf parameter semantics, numerical precision, sample rates, browser compatibility and preview/export equivalence. A web app can process its own playback; system-wide EQ requires a separate platform-specific solution or compatible PEQ export.
+The current prototype uses dependency-free TypeScript, semantic HTML/CSS, Node 24 strip-types build, Web Worker and IndexedDB (no React or Vite). The above candidates are historical. Verify exact biquad and shelf parameter semantics, numerical precision, sample rates, browser compatibility and preview/export equivalence. A web app can process its own playback; system-wide EQ requires a separate platform-specific solution or compatible PEQ export.
 
 ## Development roadmap
 
@@ -142,10 +150,10 @@ Research references, reproducible experiments, measurement data with clear prove
 
 **Evidence first. Engineering second. Implementation third.**
 
-## Phase 6 — Functional MVP (partial)
+## Phase 6B — Functional MVP (partial)
 Run with Node 24+ from repository root.
 ~~~sh
 npm test
 npm run dev
 ~~~
-Open http://127.0.0.1:4173/. The root app adopts the Phase 4 smartphone layout. Import FR and explicitly supply measurement environment and review; unknown or incompatible data are graph-only. Save manual preferences, generate experimental rig-specific drafts, export targets and local backup. Browser and audio validation remain blocked. No audio output, calibration tones, automatic conversion, Smart Listening or automatic preference learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP documentation](implementation/mvp/README.md).
+Open http://127.0.0.1:4173/. The root app adopts the Phase 4 smartphone layout. Import FR and explicitly supply measurement environment and review; unknown or incompatible data are graph-only. Save manual preferences, generate experimental rig-specific drafts, export targets and local backup. Chromium browser numerical DSP, UI, IndexedDB and offline tests have executed; owner destination, reference eligibility and acoustic/hardware safety gates remain blocked. No audio output, calibration tones, automatic conversion, Smart Listening or automatic preference learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP documentation](implementation/mvp/README.md).

@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "fs": 44100,
+      "abMs": 22.10000000000582,
+      "fitSwitchMs": 46.29999999998836,
+      "routeEventSimulated": true,
+      "ownerOutputEnabled": false
+    },
+    {
+      "fs": 48000,
+      "abMs": 16,
+      "fitSwitchMs": 44.89999999999418,
+      "routeEventSimulated": true,
+      "ownerOutputEnabled": false
+    },
+    {
+      "fs": 96000,
+      "abMs": 16,
+      "fitSwitchMs": 33.20000000001164,
+      "routeEventSimulated": true,
+      "ownerOutputEnabled": false
+    }
+  ],
+  "physicalRouteNotTested": true,
+  "realOutputNotConnected": true,
+  "levelMatchingNotValidated": true
+}

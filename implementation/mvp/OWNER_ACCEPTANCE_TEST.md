@@ -1,9 +1,21 @@
-# Owner acceptance
-1. On compatible local browser open root app; confirm all six sliders, graph, reset/undo and navigation fit display.
-2. Import own FR, assert Hz/dB, raw, rig/fixture/calibration/source/operator and documented fit. Unknown metadata stays graph-only. Review evidence explicitly; pilot remains experimental.
-3. Calculate draft, change slider during fit, ensure previous fit disappears. Recalculate and inspect diagnostics and maximum ten filters.
-4. Save IEM, reload, restore, rename and delete only a disposable profile. Export library backup and restore it, confirm exact target; use a trusted backup only.
-5. Save My Sound and export TXT/CSV/JSON. Plain target text is graph-only; metadata profile only reusable where a matching reviewed local anchor exists.
-6. Restore a saved reviewed preference; select another reviewed environment and explicitly consent to generate experimental preview. Ensure no automatic EQ or calibration. 
-7. Import music, check actual decoded duration and loop marker ordering; pressing play or sweep must produce no sound in this phase. STOP on silent sweep halts cursor. 
-8. Playback, audible A/B and looping tests deferred until Gates 3–4. After passing, start deliberately with low hardware volume, verify stop and no auto-resume, repeat a fixed excerpt, level matching only if independently validated, compare preferences after reseating. Record failures and notes, no invented owner feedback.
+# Owner acceptance — Phase 6B
+Status: silent local MVP. No playback, sweep tones, audible A/B or loop is permitted. No subjective or owner test result is claimed.
+
+## Open
+- From the implementation branch with Node 24: `npm run build && node scripts/serve.mjs`. Open http://127.0.0.1:4173 on that computer. Use a trusted HTTPS static host to access the built application from a phone. Do not open index.html via file://.
+- GitHub Actions → Browser validation (silent) → latest successful run → Artifacts → `pandai-mvp-dist` (seven-day retention). Extract to a folder and serve all files, including references and sw.js. It contains only repository build assets, no imported files.
+- GitHub Pages is currently disabled. Repository is already public. If the owner approves public deployment and confirms reference redistribution rights, publish **only dist contents** plus an empty .nojekyll to a new owner-managed gh-pages branch. In repository Settings → Pages → Build and deployment → Deploy from a branch → gh-pages → /(root) → Save. Use the actual URL displayed by Pages after successful deployment, not a guessed URL. No deployment or visibility setting was changed in Phase 6B. [GitHub instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). For private use, serve the static assets on the owner's trusted HTTPS host instead. Storage is origin-specific, back up before changing origin.
+- No user music or local measurement files should be committed to Git or uploaded to a host.
+
+## Steps available now
+1. On the S24 Ultra in portrait, check Tune / My IEMs / My Sound, six sliders, Master Tilt, default additional Bass 0, precision buttons, reset/undo, light and dark modes. Scroll last action above the dock.
+2. Import personal FR with explicit Hz/dB, raw/compensated, rig, fixture, calibration/source/operator and documented fit. Unknown/incompatible stays graph-only. An owner-reviewed pilot reference permits an **offline numerical draft only**.
+3. Tap Kira draf PEQ once. Change sliders rapidly; target updates immediately, old fit clears, new draft starts after coalescing. Inspect sample rate (48 kHz draft), local residual, maximum ten filters and separate preamp.
+4. Save tuning, reload, restore profile, rename and delete only a disposable profile. Export library backup and restore it only from a trusted file. Backup includes current MVP FR/preferences, not legacy snapshots, fit history or audio.
+5. Save manual My Sound, export TXT/CSV/JSON, import the profile again if not already saved, and explicitly apply a compatible revision to another reviewed native IEM. Raw TXT/CSV is graph-only. Do not use a target on an incompatible rig.
+6. Optional cross-rig draft: restore saved reviewed My Sound, select another reviewed environment and explicitly consent. Verify experimental status and no automatic application.
+7. Import local music to check decode/duration and manual loop markers. Play/A/B remain disabled. Sweep is a silent workflow only. No uploaded music.
+8. Once shell is loaded and worker active, close/reopen offline from the same origin; verify local profiles, target export and numerical fit. Record phone/browser version, failures and notes. Do not confuse this with installation certification.
+
+## After gate closure (not now)
+Explicit owner-authorized and controlled output validation first. Then deliberate playback, STOP/no auto-resume, sample-rate refit, six-control audible changes, fixed-loop A/B, fit notes and repeat sessions. Use no claim of level matching or acoustic safety before appropriate independent validation. No Phase 7 until this phase is accepted.

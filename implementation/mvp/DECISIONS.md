@@ -7,3 +7,10 @@
 - Audio decode limited to 32 MiB, ≤5 minutes, ≤2 channels; offline only. Disable simulated A/B and Smart Listening actions. Calibration UI retained as silent exercise. No true peak or playback certification.
 - PWA asset caching generated at build using hash, no private music caching. Existing service worker version remains until lifecycle allows replacement. Installability and offline not tested.
 - No framework or dependency added. Browser gate is substantive blocker. Full MVP remains PARTIAL and Phase 7 not ready for audible calibration.
+
+## Phase 6B supersedes the earlier unexecuted-browser entries
+- Resolve unavailable local Chromium through CI rather than installing a new application/runtime dependency. Playwright 1.51.1 was unavailable on the CI package index; pinned 1.62.0 with its browser revision and pinned SciPy/NumPy works.
+- After first explicit eligible draft, slider edits coalesce for 180 ms. Worker owns composition and optimization. Requested target and latest numerical fit are separate; stale worker and obsolete decode are rejected. No active playback graph in UI.
+- Native S=1 and PK path tested offline. Additional real-time player is silent-sink candidate, not available as an owner audio path. Select fade-through-zero with one bank, immutable PCM copy, ≥250 ms loop and input boundary fade. A/B uses same loop and cursor, no claimed level match. Conservative headroom scheme is provisional and does not certify DAC/SPL. Owner output and sweep remain blocked.
+- CI validates current target export/re-import, experimental projection consent, browser storage/CAS/migration, cache replacement, touch and keyboard. Compact-width CSS correction only (unit wrapping, blank graph and dock clearance); original design retained.
+- Static owner build is a CI artifact only. No public Pages deployment before owner authorization and reference licensing confirmation; no change in repository visibility.

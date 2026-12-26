@@ -1,14 +1,19 @@
-# Validation matrix
-|Gate|Implementation|Validation / release|
+# Phase 6B — Validation matrix
+| Gate | Implementation and evidence | Status |
 |---|---|---|
-|1 Domain|FR, review, environment fingerprint, legacy unknown, exact anchor match|Computational partial; pilot provenance unresolved|
-|2 DSP|Existing fit worker, quantization, dense diagnostics, stale reply rejection|Computational checked; provisional triage|
-|3 Browser audio|Offline probe supplied, no real destination|BLOCKED executable absent|
-|4 Safety|Permanent playback lock, no tones; conservative offline decode|BLOCKED true peak, switching, route/resume, lifecycle|
-|5 Interaction|Tune, My IEMs, My Sound, graph, sliders, manual fit; decode metadata and loop markers only|PARTIAL browser not executed; no audible loop/A/B|
-|6 Persistence|IndexedDB v2 CAS and integrity digest; JSON backup/import|PARTIAL not browser validated, no quota tests|
-|7 Cross-rig|Experimental projection from saved revision into reviewed destination anchor; separate and no auto apply|Computational tests pass; no perceptual equivalence, no raw conversion|
-|8 Smartphone|Phase 4 responsive layout|NOT EXECUTED actual viewport or hardware|
-|9 Offline|Content-hash shell cache, manifest|NOT EXECUTED registration, installability or reload|
-|10 Listening|Acceptance protocol|NOT EXECUTED|
-No production-ready audio claim. Provisional browser thresholds: 0.1 dB magnitude, 0.02 rad wrapped phase, 1e-4 absolute PCM for static impulse. Only native S=1 shelves probed, other S unsupported until validated. Even a pass does not validate switching, clipping or acoustic safety. Next work use verified browser runtime, run probe, extend stress tests to actual processing path and independently validate sample rate, intersample bound, fades, route changes, stop and resume before enabling playback. No digital SPL inference.
+| 1 Domain | Core and Chromium FR import; unknown/mismatch blocked, review and environment fingerprint, target roundtrip | PARTIAL: pilot provenance and fixture correspondence unresolved, offline drafts only |
+| 2 DSP | Core and browser native S=1 PK/LS/HS, ≤10 filters, quantized cascade, independent SciPy, stale results and local residuals | COMPLETED for tested numerical path; UI optimizer remains peak-only at 48 kHz, provisional triage |
+| 3 Browser DSP | 15 static cases at 44.1/48/96 kHz; magnitude, phase and PCM under unchanged gates | COMPLETED for specified Chromium/native path; not Safari or all devices |
+| 4 Safety | Muted native chain, conservative sample-bound candidate, 15 stress + 3 transition cases, 3 real-time silent-sink lifecycle cases | PARTIAL. True peak is an 8× resampling proxy, not a certificate. Physical route, DAC, output lifecycle and owner graph integration BLOCKED |
+| 5 Interaction | Actual manual target graph, coalesced worker draft, import and save, offline decode, loop markers | PARTIAL. No audible UI, no active EQ or level matching |
+| 6 Persistence | Actual IndexedDB v1→v2 migration, CAS abort, integrity check, save/restore/delete, JSON backup | PARTIAL. Real quota exhaustion, disk/OS eviction, multi-device migration not executed |
+| 7 Cross-rig | Explicit experimental projection and native target roundtrip, no auto apply, no calibration or raw conversion | COMPLETED for scientific restrictions; perceptual transfer unvalidated |
+| 8 Smartphone | 320/360/375/390/412/430 px and 1280 px emulation, screenshot evidence, touch/keyboard | PARTIAL. No physical Android/iOS, assistive tech or ergonomic owner test |
+| 9 Offline | Actual registration, offline reload/profile/fit/export, update and old-cache retirement | COMPLETED for tested Chromium; installed PWA on Android/iOS NOT EXECUTED |
+| 10 Listening | Owner acceptance procedure | NOT EXECUTED |
+
+**Release decision: PARTIAL / no audible playback.** Unchanged static numerical criteria: magnitude ≤0.1 dB, wrapped phase ≤0.02 rad, impulse absolute PCM ≤1e-4. These are laboratory criteria, not perceptual or safety limits. Native shelf S=1 only; no Web Audio shelf Q mapping. No level-matching claim.
+
+Candidate `native.ts` evaluates a conservative bounded-input sample gain using per-section absolute impulse sum plus a state-matrix norm tail bound and numerical margin. It combines this with sampled headroom and a provisional −18 dBFS sample bound; this may be substantially quieter than nominal PEQ preamp. The 8× polyphase peak proxy measures test signals, not an arbitrary DAC or complete true-peak certification. Real-time `player.ts` only creates an AudioContext whose sinkId positively reports `{type:"none"}`. It validates rate/bank/revision and PCM, starts muted, uses a 20 ms fade-through-zero transition (no extra concurrent EQ bank), and stops on simulated route event/background or interruption. No owner output path is connected. No override flag.
+
+Next gate: resolve reference/measurement eligibility for experimental audition without certifying unknown rigs. Validate actual owner destination and route interruption/resample behavior on phone/DAC (controlled electrical loopback or suitable measurement path, no unsafe acoustic tests), true-peak strategy and real-time transitions. Wire owner playback to fit at actual context rate, atomic applied-state identity, and safe stop/rollback. Retest all device/audio paths before unlocking. No sweep or calibration audio.

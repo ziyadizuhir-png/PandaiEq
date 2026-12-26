@@ -1,0 +1,4 @@
+# Actual browser evidence
+Copied without modification from GitHub-hosted Actions artifact **17941199323**, run **52024692533**, exact tested code commit **1608b729ad7af3701465b2197cfda43b7258f4ed**, 27 December 2026 MYT. See https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52024692533. 
+All fixtures are synthetic (reference files reused as measurement fixtures only) or generated PCM. No owner music, owner measurements, user accounts or secrets. The two PNG files are actual headless browser screenshots at 320 px dark and 390 px light with emulated touch. Full-page captures show the fixed dock at its viewport position; scrolling clearance was separately checked.
+The complete evidence artifact contains all 22 screenshots, per-case metrics and logs. Dist artifact 17942430257 contains static build assets only. Both CI artifacts have seven-day retention. No app URL was deployed.
