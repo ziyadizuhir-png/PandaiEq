@@ -1,0 +1,17 @@
+# Audit baseline · 26 Disember 2026
+
+Sumber beku [main](https://github.com/ziyadizuhir-png/PandaiEq/commit/27bf7d8baf6b5c37894e88c5356d39b66361eb68) = 27bf7d8baf6b5c37894e88c5356d39b66361eb68. PR #1 merged, head 49213b4785d99c737d8f4e0d5b51155042aa1c69. Kedua-dua tree rekursif sama. Hash Git 44 blob tempatan sepadan termasuk README, arahan Astra, indeks, 15 artifak dan semua code/data. Tiada delta penyelidikan lebih baharu sewaktu audit. Skop terhad kepada bukti terbitan dan semakan khusus bagi integrasi. [Matriks](../research/03_Evidence_Matrix.csv) dan [keputusan](../research/12_Decision_Register.csv) kekal bernombor asal.
+
+## Apa yang disahkan
+
+- Laporan 01–04 dan 11–12 membezakan eksperimen daripada pendapat dan lesen. S20 mengukur preference pada calon lain, bukan kelebihan dua DF ini. Sampel Harman dan fixture mengehadkan generalisasi. S0 menerangkan niat produk. S5, S21 tidak menjamin respons individu. Laporan 13–15 mengehadkan inferens kerana metadata. references.csv memuat 3.75798012 dB maksimum, enam rantau. Fail terhad bukan input terbitan. N3 disahkan setakat agregat. Tiada inverse target CrinEar.
+- Laporan 05–10 menerangkan model, gating dan protokol. run.py menggunakan 241 titik, 48 kHz, gain penalty tanpa normalisasi jumlah berat. Slope plot dan lima basis, overlap 270 baris, 48 skor segmen, 3000 baris simulasi dan 15 ujian precision diulang. Lihat [replay](benchmarks/replay.py). Perbandingan bukan pengesahan bebas teori. check.py asal menyemak subset, bukan kelulusan produk.
+- N1/N7. 13 hash input awam disahkan, 36 baris public_fits dan public_local diulang kecuali masa. Median 0.922268/0.452608/0.452155 dB. Maks LT8 4.983573 dan 20k 15.152993 pada 10/500. Peak 15.025027, rounding 0.0526803, radius maksimum keseluruhan 0.999192148. Status 0 tidak sama dengan gagal feasibility. Fit lama mengambil nilai terakhir input 19955.54 hingga 20000 Hz. Ukuran sumbangan extrapolation secara berasingan belum dibuat. 45 baris fits termasuk stress test, 18 baris sensitivity, six dan inputs dinilai sebagai agregat sahaja bagi bahagian persendirian. Tiada preset diambil.
+- N2. Pearson centered log bagi Tilt/Bass −0.808, Tilt/Warmth −0.259, Bass/Warmth −0.261, Vocals/Clarity +0.288, Clarity/Air −0.007. Warmth residual projection 0.11663 dB bagi +1. N4 Vocals ID2 vs ID6. N5 mean/median pada n=3 bersih 0.360/0.421 dan tercemar 0.821/0.640. N6 maksimum 0.0129852 pada LS 105 Hz 96 kHz. Semua ini simulasi.
+- browser.py lama menguji seksyen tunggal. Launch ujian cascade baharu gagal kerana Playwright tiada Chromium headless shell. Tiada inferens hardware. Kod penyelidikan menulis ke cwd ketika import. Jalankan dalam direktori sementara seperti replay. search.csv ialah rekod discovery, bukan 44 kajian diterima.
+
+## Dapatan baharu A1–A4
+
+A1 [dense.csv](benchmarks/dense.csv) menguji model fitted yang sama selepas round 2 tempat pada grid 8193 termasuk sempadan dan interpolasi semula sumber. Median WRMS 0.898690/0.444824/0.444469. Maks <8 kHz bagi 10/500 menjadi 5.32444 dB. Triage lulus 0/7/7 daripada 12, dengan status positif 0/2/6. Grid, interpolation dan rounding berubah bersama. Ini ujian numerik in-sample, tiada holdout unit.
+
+A2 [ujian Node](tests/core.mjs) menilai response bebas berbanding basis SciPy, identiti dan invariants terpilih. A3 [parser](tests/squig.mjs) menjalankan dua fungsi sumber terkunci. A4 merujuk dokumentasi adapter dalam laporan 17. A1–A4 ialah label tambahan tempatan. Tiada penggantian S/N. [Cara ulang](benchmarks/README.md).

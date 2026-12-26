@@ -1,0 +1,15 @@
+# Calibration residual · eksperimen terkunci
+
+Gate C0 memerlukan Fq asas yang telah diaudisi, seal dan channel disahkan, tiada EQ luaran tersembunyi, consent dan semua syarat laporan 15. Muat muzik sebelum membuka calibration. Kunci baseline pada hash measurement, reference, fit, z awal, Fs dan destination. C ialah residual persepsi ketika mendengar Fq asas. Jangan anggap ia ukuran anatomi. Jangan tambah semula Fq kepada D0.
+
+## Mesin keadaan
+
+Disabled → ReadyMuted selepas gate. Tekan dan tahan untuk Locate. Release atau tamat burst kembali muted. Locate → Bracket apabila calon ditanda → Repeat selepas L<T<H → Compare apabila ulangan konsisten → MusicCheck → Confirmed selepas pilihan buta berulang dan pengesahan pengguna. Jika tiada beza atau tidak pasti → Rejected dan C=0. Dari setiap keadaan stop, hilang focus, event route, clip, suspend, timeout atau exception → AbortMuted, discard trial, buang jadual masa dan jangan auto-resume. Perubahan fit atau baseline asal → Stale. Kembali ReadyMuted selepas recheck. Edit tonal seterusnya dalam sesi menggunakan ujian preservation laporan 10, bukan calibration baharu automatik.
+
+## Stimulus dan anggaran
+
+Reka bentuk makmal sementara, belum dibuka kepada pengguna. Semua stimulus melalui chain dan master bercap. Sine sweep log f(u)=f₁(f₂/f₁)^u dengan phase integral berterusan, u masa relatif, hanya lokasi kasar. Bagi julat besar pecahkan kepada burst berasingan. Tone tetap untuk bracketing, warble ±1% sinus 4 Hz sebagai semakan, pink noise seed tetap dengan PSD 1/f ditapis sekitar band untuk validasi lebar. Normalisasi stimulus secara offline kepada cap peak yang diluluskan oleh makmal. Jika tiada cap, disabled. Tetingkap raised cosine 20 ms kedua hujung, burst ≤1 s, rehat sekurang-kurangnya 2 s, tiada pengulangan sendiri. Masa ini had UI sementara, bukan dos selamat.
+
+Catat L,T,H daripada perbandingan dua arah per telinga pada fit sama dan reseat. Shoulder bermaksud separuh cut dalam dB relatif bypass. Jika hanya lokalisasi subjektif, label anggaran dan jangan anggap half gain terukur. Seed Q=T/(H−L) dan semak √LH. Untuk RBJ digital half-gain tepat memenuhi |cosω−cosω₀|=α sinω. Semak kedua-dua sisi dengan root search pada (0,Fc) dan (Fc,Nyquist). Minimakan jumlah ralat kuasa dua log shoulder dalam bounds Q. Jangan paksa simetri analog dekat Nyquist.
+
+Pilot mula 0, cut 0.5 dB satu langkah pada satu masa hingga −3 dB, pilih cut terkecil konsisten. Tiada auto gain escalation. Confidence ordinal unknown jika tiada reseat atau music trial, inconsistent jika pusat satu ulangan di luar bracket lain atau arah pilihan bercanggah, repeatable jika bracket saling merangkumi pusat, arah sama selepas reseat dan A/B muzik mengesahkan. Simpan median log pusat, MAD octave, bandwidth H−L dan semua pemerhatian. Hanya entry repeatable unik, enabled dan musicValidated menyumbang C. Toggle satu demi satu. Double mark band sama perlu resolve manual. Dip direkod untuk semakan sahaja. Pertimbangkan boost masa depan hanya dengan bukti acoustic berulang, tiada cancellation, headroom dan ujian muzik terkawal.
