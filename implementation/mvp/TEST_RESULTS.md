@@ -1,0 +1,5 @@
+# Actual executed tests
+Node 24.24.0 Linux, npm test 11/11 (9 existing + 2 grouped domain tests), build and JS syntax checks pass. WP16 reference tests and CSV QA rerun, see logs. 122 slider settings, max mathematical error 3.55e-15 dB. Browser launch with /usr/bin/chromium fails exit 127 because /usr/lib/chromium/chromium missing. Playwright install attempted and HTTP 403. No runtime screenshots, no DOM/touch, no IndexedDB, no actual audio, no PWA execution. Browser probe stored for next environment. Static inspection is not UI validation.
+Benchmark JSON records 100 parse and target computations, 20 synthetic compose+fit iterations, p50/p95. Node timings only; synthetic fixture uses pilot FR as measurement and one illustrative six-vector, no representative IEM claim. RSS whole process. No browser/mobile timings.
+Static HTTP smoke: root, UI, worker, service worker, manifest and registry 200. No browser execution.
+Static HTML ID and navigation test passed after refining checker to distinguish generated slider IDs. Pinned Squiglink four combinations passed, max 4.99e-9 dB.

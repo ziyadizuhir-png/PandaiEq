@@ -1,0 +1,36 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {loadRegistry} from "../src/domain/registry.ts";
+import {fingerprint,inspectEnvironment,projectSound,restoreMeasurement,equalAnchor} from "../src/domain/environment.ts";
+import {makeProfile,initial,target,targetGrid,pilot} from "../src/domain/target.ts";
+import {verifyAudioGate} from "../src/audio/offline.ts";
+const refs=await loadRegistry(async p=>readFileSync(p,"utf8"));
+const env=(r:any)=>({schema:1,version:1,family:r.family,fixture:"fixture-test",calibration:"test",representation:"raw",baselineHash:null,transformHistory:"none",standard:"test",simulator:"test",pinna:"test",database:"test",procedure:"test",operator:"test",smoothing:"none",level:"test"} as const);
+const measurement=(r:any)=>({curve:r.curve,rig:env(r),model:"TEST",source:"test fixture",channel:"linked",seal:"ok",fit:"test",uncertainty:[]} as const);
+const review=(r:any)=>({referenceId:r.id,hash:r.curve.hash,rig:env(r),note:"fixture only",personalAttestation:true} as const);
+test("environment strict identity and explicit review",async()=>{
+ const r=refs[0],e=env(r),m=measurement(r);
+ assert.notEqual(await fingerprint(e),await fingerprint({...e,fixture:"different"}));
+ assert.equal(await fingerprint({...e,operator:"unknown"}),null);
+ assert.equal((await inspectEnvironment(e,r,m,undefined)).state,"insufficient");
+ assert.equal((await inspectEnvironment({...e,fixture:"different"},r,m,review(r))).state,"incompatible");
+ assert.equal((await inspectEnvironment(e,r,m,{...review(r),hash:"wrong"})).state,"insufficient");
+ assert.equal((await inspectEnvironment(e,r,m,review(r))).state,"experimental");
+ await assert.rejects(restoreMeasurement({...m,curve:{...m.curve,hash:"wrong"}}));
+});
+test("manual projection consent and no calibration, conversion or automatic application",async()=>{
+ const [r,q]=refs;
+ const s=(await inspectEnvironment(env(r),r,measurement(r),review(r))).anchor!;
+ const d=(await inspectEnvironment(env(q),q,measurement(q),review(q))).anchor!;
+ const p=await makeProfile(r,[-.8,1,.5,-1,1,.5]);
+ assert(!equalAnchor(s,d));
+ await assert.rejects(projectSound({profile:p,name:"test",anchor:s},d,refs,false));
+ await assert.rejects(projectSound({profile:p,name:"test",anchor:null},d,refs,true));
+ await assert.rejects(projectSound({profile:{...p,controls:initial},name:"test",anchor:s},d,refs,true));
+ const x=await projectSound({profile:p,name:"test",anchor:s},d,refs,true);
+ assert.equal(x.autoApply,false);assert.equal(x.calibration,null);
+ assert.equal(x.txt.trim().split("\n").length,targetGrid.length);
+ assert.deepEqual(x.controls,p.controls);assert.equal(x.destination.referenceHash,q.curve.hash);
+ assert.equal(verifyAudioGate().enabled,false);
+});

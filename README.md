@@ -141,3 +141,11 @@ Research references, reproducible experiments, measurement data with clear prove
 ---
 
 **Evidence first. Engineering second. Implementation third.**
+
+## Phase 6 — Functional MVP (partial)
+Run with Node 24+ from repository root.
+~~~sh
+npm test
+npm run dev
+~~~
+Open http://127.0.0.1:4173/. The root app adopts the Phase 4 smartphone layout. Import FR and explicitly supply measurement environment and review; unknown or incompatible data are graph-only. Save manual preferences, generate experimental rig-specific drafts, export targets and local backup. Browser and audio validation remain blocked. No audio output, calibration tones, automatic conversion, Smart Listening or automatic preference learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP documentation](implementation/mvp/README.md).

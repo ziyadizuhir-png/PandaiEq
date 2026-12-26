@@ -1,0 +1,9 @@
+# Decisions and limitations
+- Reuse Design PR5 without closing it. Root uses adapted Phase 4 code; research and design prototype unchanged.
+- Draft fit explicitly triggered by button. Slider redraws target immediately and invalidates old fit. Peak-only 48 kHz fit retained; no real-time refit or active filter path.
+- Versioned environment identity includes raw-only, fixture, calibration, standard, simulator, pinna, database/operator, procedure, smoothing and level. Fingerprint is identity only. Owner review permits experimental calculation, not verified correspondence. Unknown measurement uncertainty retained. Unsupported regions handled by existing compose mask and spill diagnostics.
+- Use separate versioned library in original IndexedDB; old snapshot store untouched. Current state saved atomically; manual preference revisions immutable except display name and removal. IEM tuning stores current selection, not full immutable per-IEM fit history; refit on reopen. Library backup excludes audio and historical legacy records. No storage migration browser evidence.
+- Cross-rig preview uses destination reference, six controls and explicit consent. JSON includes target identity and typed sidecar, no source FR or calibration. Projection is exportable draft and not auto-applied. No empirical conversion or global learning. No producer license claims; existing pilot files unchanged.
+- Audio decode limited to 32 MiB, ≤5 minutes, ≤2 channels; offline only. Disable simulated A/B and Smart Listening actions. Calibration UI retained as silent exercise. No true peak or playback certification.
+- PWA asset caching generated at build using hash, no private music caching. Existing service worker version remains until lifecycle allows replacement. Installability and offline not tested.
+- No framework or dependency added. Browser gate is substantive blocker. Full MVP remains PARTIAL and Phase 7 not ready for audible calibration.

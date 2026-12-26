@@ -11,8 +11,8 @@ export class RevisionGuard<T>{
  rollback(){this.revision++;return this.last===null?null:structuredClone(this.last)}
 }
 const openDB=()=>new Promise<IDBDatabase>((ok,fail)=>{
- const r=indexedDB.open("pandai-eq-personal",1);
- r.onupgradeneeded=()=>r.result.createObjectStore("snapshots");
+ const r=indexedDB.open("pandai-eq-personal",2);
+ r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("snapshots"))r.result.createObjectStore("snapshots");if(!r.result.objectStoreNames.contains("mvp"))r.result.createObjectStore("mvp")};
  r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);r.onblocked=()=>fail(new Error("Close other tabs"));
 });
 export async function save(record:LocalRecord){
@@ -28,5 +28,19 @@ export async function readActive():Promise<unknown>{
   const tx=db.transaction("snapshots","readonly"),s=tx.objectStore("snapshots"),p=s.get("active");
   let value:unknown=null;p.onsuccess=()=>{if(p.result){const r=s.get(p.result);r.onsuccess=()=>value=r.result}};
   tx.oncomplete=()=>ok(value);tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error);
+ })}finally{db.close()}
+}
+// Separate current-state document, legacy snapshots untouched. Atomic compare-and-swap.
+export async function readLibrary():Promise<any>{
+ const db=await openDB();try{return await new Promise((ok,fail)=>{
+ const tx=db.transaction("mvp","readonly"),r=tx.objectStore("mvp").get("library");
+ tx.oncomplete=()=>ok(r.result??null);tx.onabort=()=>fail(tx.error);tx.onerror=()=>fail(tx.error);
+ })}finally{db.close()}
+}
+export async function writeLibrary(record:any,expected:string|null){
+ const db=await openDB();try{await new Promise<void>((ok,fail)=>{
+ const tx=db.transaction("mvp","readwrite"),s=tx.objectStore("mvp"),r=s.get("library");let conflict=false;
+ r.onsuccess=()=>{if((r.result?.revision??null)!==expected){conflict=true;tx.abort();return}s.put(record,"library")};
+ tx.oncomplete=()=>ok();tx.onabort=()=>fail(conflict?Error("Library changed in another tab; reload before saving"):tx.error);tx.onerror=()=>fail(tx.error);
  })}finally{db.close()}
 }
