@@ -71,7 +71,7 @@ let audioBusy=false,ownerAudioRev=0,playRevision=0,checkingFit=false;
 let researchResult:FitResult|null=null,heard=new Set<string>(),heardTimer=0;
 function ownerEligible(){return ownerTestingActive(ownerSession)}
 function scope(i:Item|undefined){return i?.anchor??(ownerEligible()?i?.draftAnchor??null:null)}
-function fitPlayable(){return !!(result?.feasible&&fitId&&currentRealized&&scope(items.find(i=>i.id===current)))}
+function fitPlayable(){return !liveQueued&&!liveFitting&&!!(result?.feasible&&fitId&&currentRealized&&scope(items.find(i=>i.id===current)))}
 
 let busy=false;
 async function persist(nextItems:Item[],nextSounds:ManualSound[],nextObs=observations,nextBody=bodyRevisions){
@@ -114,6 +114,7 @@ async function decodeLibrary(raw:any){
 }
 
 const guard=new RevisionGuard<FitResult>();let worker:Worker|null=null,result:FitResult|null=null,fitTimer=0,debounce=0,autoFitItem:string|null=null;
+let liveQueued=false,liveFitting=false,fitControls:Seven|null=null;
 let calPaired:ReturnType<typeof pairedCalibration>|null=null;let calHeard=new Set<string>();
 let allSmart:Record<string,{result?:{selected:Suggestion[]};error?:string}>={},smartKey="",smartBatch=false;
 let smartWorker:Worker|null=null,smartReady=false,smartBusy=false,smartRev=0,smartTimer=0,smartChoices:Suggestion[]=[],smartAt=0;
@@ -142,11 +143,26 @@ document.querySelectorAll<HTMLElement>("[data-go]").forEach(b=>b.onclick=()=>go(
 document.querySelector(".wordmark")!.addEventListener("click",e=>{e.preventDefault();go("tune")});
 function toggleTheme(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"dark":"light";$("theme").setAttribute("aria-label",document.documentElement.dataset.theme==="light"?"Tema gelap":"Tema cerah")}
 click("theme",toggleTheme);click("settings-theme",toggleTheme);
-function invalidate(keepPlaying=false){if(currentRealized)previousRealized=currentRealized;currentRealized=null;invalidateTrial();invalidateResearch();set("realized-status","Requested response only · no current fit");calHeard.clear();calPaired=null;set("cal-preview-status","Calibration inactive · simulation only");if(!keepPlaying)player?.invalidateFit("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);result=null;renderSmartButtons();graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
+function invalidate(keepPlaying=false){if(!keepPlaying){liveQueued=false;liveFitting=false}fitControls=null;if(currentRealized)previousRealized=currentRealized;currentRealized=null;invalidateTrial();invalidateResearch();set("realized-status","Requested response only · no current fit");calHeard.clear();calPaired=null;set("cal-preview-status","Calibration inactive · simulation only");if(!keepPlaying)player?.invalidateFit("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);debounce=0;result=null;renderSmartButtons();graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
 function snapshot(){history.push({z,ref,basis,parent,current});if(history.length>100)history.shift()}
 const names=["Master Tilt","Bass","Warmth","Mid Body","Vocals","Clarity","Air"],desc=["Overall balance","Tambahan · 105 Hz","Warmth · 300 Hz","Mid Body · 800 Hz","Presence · 2 kHz","Detail · 5 kHz","Upper · 10 kHz"];
 const fmt=(n:number,i:number)=>(n>0?"+":"")+n.toFixed(1)+(i===0?" dB/oct":" dB");
-function adjust(i:number,v:number,remember=true){if(smartBusy&&!smartBatch)invalidateSmart();if(val("smart-control")!==names[i]){inp("smart-control").value=names[i];if(Object.keys(allSmart).length)chooseSmart(names[i])}if(remember)snapshot();invalidate(ownerEligible()&&player?.snapshot.state==="playing"&&!player.preparedIdentity?.startsWith("neutral:")&&!player.snapshot.bypass&&page==="tune");const next=[...z];next[i]=Math.max(ranges[i][0],Math.min(ranges[i][1],Math.round(v*(i===0?10:2))/(i===0?10:2)));z=next as unknown as Seven;render();scheduleFit()}
+function canLiveTune(){return ownerEligible()&&player?.snapshot.state==="playing"&&!player.preparedIdentity?.startsWith("neutral:")&&!player.snapshot.bypass&&page==="tune"}
+function queueLiveFit(){
+ liveQueued=true;set("tune-status","Requested target pending · latest checked EQ continues");renderDiagnostics();renderPlayer();
+ if(liveFitting||worker||checkingFit||debounce)return;
+ debounce=window.setTimeout(()=>{debounce=0;if(!liveQueued)return;liveQueued=false;try{startFit()}catch(e){set("tune-status",String(e));finishLiveFit()}},25)
+}
+function finishLiveFit(){liveFitting=false;renderDiagnostics();renderPlayer();if(liveQueued&&current&&autoFitItem===current)queueLiveFit()}
+function adjust(i:number,v:number,remember=true){
+ if(smartBusy&&!smartBatch)invalidateSmart();
+ if(val("smart-control")!==names[i]){inp("smart-control").value=names[i];if(Object.keys(allSmart).length)chooseSmart(names[i])}
+ if(remember)snapshot();const live=canLiveTune();
+ if(!live)invalidate();else{invalidateTrial();calHeard.clear()}
+ const next=[...z];next[i]=Math.max(ranges[i][0],Math.min(ranges[i][1],Math.round(v*(i===0?10:2))/(i===0?10:2)));z=next as unknown as Seven;render();
+ if(live){autoFitItem=current;queueLiveFit()}else scheduleFit()
+}
+
 names.forEach((name,i)=>{
  const row=document.createElement("div");row.className="control"+(i===0?" master":"");
  const label=document.createElement("label");label.htmlFor="slider-"+i;label.textContent=name;const sm=document.createElement("small");sm.textContent=desc[i];label.append(sm);
@@ -160,7 +176,7 @@ names.forEach((name,i)=>{
  row.append(label,track,value);$("sliders").append(row,panel)
 });
 click("undo",()=>{const h=history.pop();if(!h)return;invalidate();if(current!==h.current||ref.id!==h.ref.id){markers=[];selected=null;set("marker-count","0")}({z,ref,basis,parent,current}=h);render();scheduleFit()});
-click("reset",()=>{snapshot();invalidate();z=initial;basis=sevenBasis;render();scheduleFit()});
+click("reset",()=>{snapshot();const live=canLiveTune();if(!live)invalidate();z=initial;basis=sevenBasis;render();if(live)queueLiveFit();else scheduleFit()});
 function svgEl(tag:string,a:Record<string,string>){const v=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,x]of Object.entries(a))v.setAttribute(k,x);return v}
 function graph(id:string,rr=ref,zz=z,bb=basis,body:number|undefined=undefined){const svg=$(id) as unknown as SVGSVGElement,ht=id==="graph"?($("graph").parentElement!.classList.contains("expanded")?210:108):170;
  svg.setAttribute("viewBox","0 0 360 "+ht);
@@ -220,36 +236,36 @@ function scheduleFit(){
 }
 function startFit(){
  const item=items.find(i=>i.id===current),anchor=scope(item);if(!item||!anchor)return;
- invalidate(ownerEligible()&&player?.snapshot.state==="playing"&&!player.preparedIdentity?.startsWith("neutral:")&&!player.snapshot.bypass&&page==="tune");const rev=guard.begin();
+ const live=canLiveTune();invalidate(live);liveFitting=live;liveQueued=false;const submittedControls=[...z] as Seven,rev=guard.begin();
  fitFs=player?.sampleRate??48000;const fs=fitFs;const identity=JSON.stringify([item.id,item.measurement.curve.hash,anchor,ref.curve.hash,z,basis,fs,rev]);
  const w=new Worker(new URL("../workers/fit.ts",import.meta.url),{type:"module"});worker=w;set("tune-status","Mengoptimum draf offline…");
- const fail=(message:string)=>{if(worker!==w)return;invalidate(!!player?.preparedIdentity&&player.snapshot.state==="playing");set("tune-status",message+" · previous checked EQ retained if playing")};
+ const fail=(message:string)=>{if(worker!==w)return;invalidate(!!player?.preparedIdentity&&player.snapshot.state==="playing");set("tune-status",message+" · previous checked EQ retained if playing");finishLiveFit()};
  fitTimer=window.setTimeout(()=>fail("Fit timeout · tiada hasil"),30000);
  w.onerror=()=>fail("Worker error · tiada hasil");
  w.onmessage=async e=>{if(worker!==w||e.data.revision!==guard.current())return;if(e.data.error){fail(e.data.error);return}clearTimeout(fitTimer);w.terminate();worker=null;if(!guard.commit(rev,e.data.result))return;const next=e.data.result as FitResult;
  let snapshotFit:RealizedFit;
  try{snapshotFit=await captureFit({iemId:item.id,measurementHash:item.measurement.curve.hash,anchor,basisVersion:basis.version,calibrationBinding:e.data.calibrationActive??null,fs,requestId:identity},next,e.data.exportRows)}
- catch(err){if(guard.current()===rev){invalidate();set("tune-status",String(err))}return}
+ catch(err){if(guard.current()===rev){invalidate(!!player?.preparedIdentity&&player.snapshot.state==="playing");set("tune-status",String(err));finishLiveFit()}return}
  if(guard.current()!==rev)return;
- result=next;fitId=identity;currentRealized=snapshotFit;
+ result=next;fitId=identity;currentRealized=snapshotFit;fitControls=submittedControls;
  let status="Fitted quantized draft · not applied";
  if(previousRealized){try{const d=ownerEligible()?compareOwnerRealized(previousRealized,snapshotFit):compareRealized(previousRealized,snapshotFit);status=d.reason??("Realized delta "+d.centeredPeakDb.toFixed(2)+" dB · local residual "+d.localResidual.toFixed(2)+" dB · not applied")}catch{}}
  set("realized-status",status);
- set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");renderSmartButtons();queueSmart();if(e.data.calibrationPreview){calPaired=e.data.calibrationPreview;const p=e.data.calibrationPreview.preservation;set("cal-preview-status","Paired draft: residual "+p.maxDb.toFixed(2)+" dB · "+(p.conflict?"review conflict":e.data.calibrationActive?"Accepted experimental local correction":"numerical candidate · NOT applied"))}if(player&&ownerEligible()&&player.snapshot.state!=="tone"&&page!=="blind-study"&&page!=="research"&&!(player.snapshot.state==="playing"&&player.preparedIdentity?.startsWith("neutral:"))&&!(player.snapshot.state==="playing"&&player.snapshot.bypass)){const active=player,outputRev=ownerAudioRev;checkingFit=true;renderPlayer();try{await active.setFittedState(result!,fs,++playRevision,snapshotFit.identity,()=>guard.current()===rev&&player===active&&ownerEligible()&&outputRev===ownerAudioRev);if(guard.current()===rev&&player===active)set("realized-status",snapshotFit.triage?"Current owner fit checked · ready":"Approximate owner fit · residual exceeds triage · not qualified")}catch(e){if(guard.current()===rev&&player===active){set("realized-status","New fit not applied; previous checked bank retained where safe: "+String(e))}}finally{checkingFit=false}renderPlayer()}};
+ set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");renderSmartButtons();queueSmart();if(e.data.calibrationPreview){calPaired=e.data.calibrationPreview;const p=e.data.calibrationPreview.preservation;set("cal-preview-status","Paired draft: residual "+p.maxDb.toFixed(2)+" dB · "+(p.conflict?"review conflict":e.data.calibrationActive?"Accepted experimental local correction":"numerical candidate · NOT applied"))}if(player&&ownerEligible()&&player.snapshot.state!=="tone"&&page!=="blind-study"&&page!=="research"&&!(player.snapshot.state==="playing"&&player.preparedIdentity?.startsWith("neutral:"))&&!(player.snapshot.state==="playing"&&player.snapshot.bypass)){const active=player,outputRev=ownerAudioRev;checkingFit=true;renderPlayer();try{await active.setFittedState(result!,fs,++playRevision,snapshotFit.identity,()=>guard.current()===rev&&player===active&&ownerEligible()&&outputRev===ownerAudioRev);if(guard.current()===rev&&player===active)set("realized-status",snapshotFit.triage?"Current owner fit checked · ready":"Approximate owner fit · residual exceeds triage · not qualified")}catch(e){if(guard.current()===rev&&player===active){set("realized-status","New fit not applied; previous checked bank retained where safe: "+String(e))}}finally{checkingFit=false}renderPlayer()}if(guard.current()===rev){if(liveQueued)set("realized-status","Latest submitted bank checked · newer slider values queued");finishLiveFit()}};
  // Structured clone snapshots; composition and optimization both run off the UI thread.
  const bind=calBinding(),record=item.calibrations?.find(x=>x.id===(item.activeCalibrationId??calSelected));
  const calibration=record&&bind&&equalBinding(record.binding,bind)?{record,binding:bind,active:item.activeCalibrationId===record.id}:null;
- if(item.activeCalibrationId&&!calibration){w.terminate();worker=null;clearTimeout(fitTimer);set("cal-preview-status","Accepted calibration binding changed · targeted revalidation required");set("tune-status","Fit blocked pending calibration review or explicit Clear calibration");return}
- w.postMessage({revision:rev,calibration,domain:{ref,measurement:item.measurement,controls:z,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft},options:{fs,slots:10,mixed:false,budget:6500}});
+ if(item.activeCalibrationId&&!calibration){w.terminate();worker=null;clearTimeout(fitTimer);liveFitting=false;liveQueued=false;set("cal-preview-status","Accepted calibration binding changed · targeted revalidation required");set("tune-status","Fit blocked pending calibration review or explicit Clear calibration");return}
+ w.postMessage({revision:rev,calibration,domain:{ref,measurement:item.measurement,controls:submittedControls,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft},options:{fs,slots:10,mixed:false,budget:6500}});
 }
 click("fit",()=>{autoFitItem=current;startFit()});
-function renderDiagnostics(){($("generic-peq") as HTMLButtonElement).disabled=!currentRealized?.triage||!currentRealized?.feasible;set("diag",result?JSON.stringify({authorized:false,fs:fitFs,controls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result,realized:currentRealized},null,2):"Tiada fit terkini. Playback dan hardware export blocked.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
+function renderDiagnostics(){($("generic-peq") as HTMLButtonElement).disabled=liveQueued||liveFitting||!currentRealized?.triage||!currentRealized?.feasible;set("diag",result?JSON.stringify({authorized:false,fs:fitFs,controls:fitControls??z,requestedControls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result,realized:currentRealized},null,2):"Tiada fit terkini. Playback dan hardware export blocked.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
 function download(name:string,t:string){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download=name;a.click();window.setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-for(const id of ["diagnostic-export","diagnostic-export2"])click(id,()=>{if(result)download("PandaiEQ-diagnostic.json",JSON.stringify({authorized:false,reference:ref.id,referenceHash:ref.curve.hash,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,environmentHash:items.find(i=>i.id===current)?.anchor?.environmentHash,fs:fitFs,controls:z,result,realized:currentRealized},null,2))});
+for(const id of ["diagnostic-export","diagnostic-export2"])click(id,()=>{if(result)download("PandaiEQ-diagnostic.json",JSON.stringify({authorized:false,reference:ref.id,referenceHash:ref.curve.hash,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,environmentHash:items.find(i=>i.id===current)?.anchor?.environmentHash,fs:fitFs,controls:fitControls??z,requestedControls:z,result,realized:currentRealized},null,2))});
 click("txt",()=>download("PandaiEQ-"+ref.family+"-Target.txt",renderText(targetGrid,target(ref,z,basis))));
 click("csv",()=>download("PandaiEQ-"+ref.family+"-Target.csv",renderText(targetGrid,target(ref,z,basis),",")));
 click("json",async()=>{const op=generation,rr=ref,zz=z,bb=basis,i=items.find(i=>i.id===current),saved=revisions.find(v=>v.profile.id===parent&&JSON.stringify(v.profile.controls)===JSON.stringify(zz)&&v.profile.referenceId===rr.id);const p=saved?.profile??await makeProfile(rr,zz,bb,parent);const f=await portableFiles(rr,p,i?.anchor??saved?.anchor??null);if(op!==generation)return;download("PandaiEQ-profile.json",JSON.stringify({...f.metadata,environment:i?.environment??items.find(x=>equalAnchor(x.anchor,saved?.anchor??null))?.environment??null},null,2))});
-click("generic-peq",()=>{if(!currentRealized)throw Error("No current fit");download("PandaiEQ-generic-PEQ-diagnostic.json",JSON.stringify(diagnosticPEQ(currentRealized),null,2))});
+click("generic-peq",()=>{if(!currentRealized||liveQueued||liveFitting)throw Error("No current fit");download("PandaiEQ-generic-PEQ-diagnostic.json",JSON.stringify(diagnosticPEQ(currentRealized),null,2))});
 click("backup-json",()=>download("PandaiEQ-library.json",JSON.stringify({schema:2,items,sounds:revisions,observations,bodyRevisions},null,2)));
 function renderRevisions(){const box=$("revisions");box.replaceChildren();if(!revisions.length){const p=document.createElement("p");p.textContent="Belum ada revision.";box.append(p)}
  for(const v of revisions.slice().reverse()){const p=v.profile,d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=v.name+" · "+p.rigFamily+" · "+new Date(p.at).toLocaleString();
@@ -273,6 +289,7 @@ function disabled(id:string,v:boolean){($<HTMLButtonElement>(id)).disabled=v}
 function renderPlayer(){
  const on=ownerEligible(),p=player?.snapshot,hasFit=!!player?.preparedIdentity,applied=p?.conditionIdentity;
  const state=p?.state??"muted",active=state==="playing",matching=applied===currentRealized?.identity;
+ $("player-sub").dataset.sourceStarts=String(p?.sourceStarts??0);$("player-sub").dataset.appliedIdentity=applied??"";$("player-sub").dataset.appliedLatencyMs=String(p?.appliedLatencyMs??0);
  set("owner-banner",on?"Owner Testing · ACTIVE · feedback →":"Owner Testing Mode · Activate");
  set("player-sub",page==="blind-study"?(state==="playing"?"Blind · playing":"Blind · muted"):!on?"Audio blocked · offline decode":active?(p?.bypass?"EQ bypass · unmatched":applied?.startsWith("neutral:")?"Neutral diagnostic":matching?"Applied owner EQ · "+p!.sampleRate+" Hz":applied===researchFit?.identity?"Mid Body · experimental":"Previous / alternative checked EQ"):state==="tone"?"Short test tone":audioBusy||state==="transition"?"Checking / transition…":hasFit?(player?.preparedIdentity?.startsWith("neutral:")?"Neutral checked · muted":"Checked bank · muted"):"Muted · "+(p?.reason??"ready to prepare"));
  set("listen-notice",on?"Owner Testing · experimental digital playback; low hardware volume. No acoustic certification.":"Owner Testing inactive · offline decode.");
@@ -285,7 +302,7 @@ function renderPlayer(){
  const pair=!!player?.matchIdentities&&!audioBusy&&state!=="transition"&&state!=="tone";
  for(const id of ["ab-a","ab-b"])disabled(id,!on||!pair||page==="blind-study");
  for(const c of ["A","B"]){$("ab-"+c.toLowerCase()).setAttribute("aria-pressed",String(pair&&p?.condition===c))}
- disabled("blind",!on||audioBusy);disabled("prepare-ab",!on||!musicFile||audioBusy);disabled("prepare-blind",audioBusy);
+ disabled("blind",!on||audioBusy);disabled("prepare-ab",!on||!musicFile||audioBusy||liveQueued||liveFitting||checkingFit);disabled("prepare-blind",audioBusy||liveQueued||liveFitting||checkingFit);
  disabled("play-tone",!on||audioBusy||state==="tone"||state==="transition");
  disabled("body-audition",!on||!musicFile||!researchResult?.feasible||audioBusy);
  disabled("body-six",!on||!musicFile||!fitPlayable()||audioBusy);
@@ -350,7 +367,7 @@ async function setupPair(other:readonly import("../dsp/biquad.ts").Filter[],iden
  return m
 }
 click("prepare-ab",()=>ownerAction(async()=>{
- const b=currentRealized,r=result;if(!b||!r?.feasible)throw Error("Current feasible fit needed");
+ const b=currentRealized,r=result;if(liveQueued||liveFitting||!b||!r?.feasible)throw Error("Current feasible fit needed");
  const c=val("condition");let label="A original / B current",other:readonly import("../dsp/biquad.ts").Filter[]=[],id="original";
  if(c==="Previous / current"){if(!previousRealized)throw Error("Change a slider and wait for new fit");validOwnerPair(previousRealized,b);other=previousRealized.bank;id=previousRealized.identity;label="A previous / B current"}
  if(c==="Six / Mid Body"){if(!researchFit||!researchResult?.feasible||researchFit.fs!==b.fs)throw Error("Fit Mid Body first");if(researchFit.bankHash===b.bankHash)throw Error("Tiada perubahan EQ terhasil.");other=researchFit.bank;id=researchFit.identity;label="A Mid Body / B six"}
@@ -496,7 +513,7 @@ click("guide-review",()=>{if(guideAt===3)go("calibration");else if(guideAt===4)g
 function blindButtons(){const p=player?.snapshot,ok=ownerEligible()&&!!trial&&!!player?.matchIdentities&&trial.pair.every(x=>player!.matchIdentities!.includes(x))&&!audioBusy;for(const id of ["study-a","study-b"])disabled(id,!ok);for(const id of ["vote-a","vote-b","vote-tie","study-confidence"])disabled(id,!ok||!trial!.pair.every(x=>heard.has(x)))}
 function invalidateTrial(){compareRevision++;compareWorker?.terminate();compareWorker=null;trial=null;repeatTrial=null;clearTimeout(heardTimer);heard.clear();set("blind-state","No current prepared comparison.");blindButtons()}
 async function stageBlind(repeat=false){
- const a=previousRealized,b=currentRealized,audio=decodedAudio;if(ownerEligible()&&(!player?.buffer||player.buffer!==audio))throw Error("Prepare actual-rate music and fit before blind comparison");
+ const a=previousRealized,b=currentRealized,audio=decodedAudio;if(liveQueued||liveFitting)throw Error("Wait for current fit");if(ownerEligible()&&(!player?.buffer||player.buffer!==audio))throw Error("Prepare actual-rate music and fit before blind comparison");
  if(!a||!b||!audio||!locked||audio.sampleRate!==b.fs)throw Error("Two current same-domain fits, matching-rate music and locked loop required");
  const delta=ownerEligible()?compareOwnerRealized(a,b):compareRealized(a,b);if(!delta.valid)throw Error(delta.reason!);
  const lo=Math.round(loop[0]*audio.sampleRate),hi=Math.round(loop[1]*audio.sampleRate);

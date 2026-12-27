@@ -395,7 +395,18 @@ def owner_ui(p,ctx):
     expect(p.locator("#track-label")).to_contain_text("8.00 s")
     p.locator("#play-owner").click();expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000)
     p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=15000)
-    go(p,"tune");set_slider(p,2,1.5);fit_wait(p);expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
+    go(p,"tune")
+    # Keep dispatching input while the worker fits, not merely after drag ends.
+    drag=p.evaluate("""async()=>{const s=document.querySelector('#slider-3'),p=document.querySelector('#player-sub'),original=p.dataset.appliedIdentity,starts=p.dataset.sourceStarts;
+      const distinct=new Set();let n=0;const start=performance.now();while(performance.now()-start<1500){
+        s.value=String([.5,1,1.5,2,2.5,3,2.5,2,1.5,1,.5,0][Math.floor(n++/4)%12]);s.dispatchEvent(new Event('input',{bubbles:true}));
+        await new Promise(r=>setTimeout(r,30));if(p.dataset.appliedIdentity&&p.dataset.appliedIdentity!==original)distinct.add(p.dataset.appliedIdentity);
+        if(p.dataset.sourceStarts!==starts)throw Error('music source restarted during drag');
+      }return {updates:distinct.size,sourceStarts:starts,elapsedMs:performance.now()-start}}""")
+    assert drag["updates"]>=1,drag
+    set_slider(p,3,0)
+    p.wait_for_function("""()=>{try {const d=JSON.parse(document.querySelector('#diag').textContent);return d.controls[3]===0&&document.querySelector('#realized-status').textContent.includes('fit checked')&&document.querySelector('#player-sub').textContent.includes('Applied owner EQ')}catch{return false}}""",timeout=45000)
+    set_slider(p,2,1.5);fit_wait(p);expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
     p.locator("#dock-stop").click();expect(p.locator("#player-sub")).to_contain_text("muted")
     p.locator("#dock [data-go=listen]").click();p.locator("#lock-loop").click();p.locator("#owner-loop").click()
     p.locator("#condition").select_option("Previous / current");p.locator("#prepare-ab").click();expect(p.locator("#ab-status")).to_contain_text("BS.1770",timeout=45000)
@@ -447,7 +458,7 @@ def owner_ui(p,ctx):
     p.locator("#owner-deactivate").click();expect(p.locator("#owner-state")).to_contain_text("Inactive")
     expect(p.locator("#play-owner")).to_be_disabled()
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()
-    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"loopAB":True,"blindExperimentalVote":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"reloadRequiresConsent":True,"physicalOutputValidated":False}
+    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"continuousDrag":drag,"loopAB":True,"blindExperimentalVote":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"reloadRequiresConsent":True,"physicalOutputValidated":False}
 
 def offline(p,ctx):
     load(p);import_iem(p,"CI offline","5128")

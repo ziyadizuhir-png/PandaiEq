@@ -6,7 +6,7 @@ IEM-first · Naturalness-driven · Evidence-based · Personalized
 
 Pandai EQ is a research-driven project for intelligent, personalized in-ear monitor (IEM) equalization. Its goal is to make accurate and meaningful sound adjustments accessible without requiring users to understand parametric filters, frequency response or DSP.
 
-> **Project status:** Phase 6C.2–10 partial software checkpoint. Six-control tuning, quantized fit tracking, experimental Body, gated blind preparation, draft observations, native target/Auto EQ and offline workflow in PR #7. Owner audible playback remains locked due to reference provenance and physical-route/true-peak safety gates. No sweep tones, automatic learning or raw cross-rig conversion. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP instructions](implementation/mvp/README.md).
+> **Project status:** Consolidated Owner Testing in [PR #7](https://github.com/ziyadizuhir-png/PandaiEq/pull/7): seven controls including Mid Body, checked persistent native EQ, default full-track loop, bounded residual sweep, experimental local calibration, native target/Auto EQ and offline PWA. Physical output, listening and scientific qualification remain pending; no raw cross-rig conversion or automatic qualified learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP instructions](implementation/mvp/README.md).
 
 ```sh
 npm test
@@ -14,13 +14,13 @@ npm run build
 node scripts/serve.mjs
 ```
 
-Open http://127.0.0.1:4173 locally. For smartphone testing use the CI static-build artifact on local Android loopback (owner-start.py) or a trusted private HTTPS host as described in the [owner acceptance test](implementation/mvp/OWNER_ACCEPTANCE_TEST.md). The future features below remain planned.
+Open http://127.0.0.1:4173 locally. The public-safe Owner Testing shell requires the original fixture-specific reference files locally (see [owner testing](implementation/mvp/OWNER_TESTING.md)); the GitHub Pages deployment is gated by CI. No reference TXT or owner data is part of that shell. The future features below remain planned.
 
 ## Product philosophy
 
 Simple · Functional · Effective · Accurate
 
-One tuning interface, six intuitive controls, and a maximum of ten exported PEQ bands. Technical complexity belongs in the engine, not in the user's workflow.
+One tuning interface, seven intuitive controls, and a maximum of ten exported PEQ bands. Technical complexity belongs in the engine, not in the user's workflow.
 
 ## Planned workflow
 
