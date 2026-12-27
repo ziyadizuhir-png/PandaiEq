@@ -102,7 +102,7 @@ test("Seven-control personal learning: equal device weighting, isolation, dedupl
   return draftObservation(r,z,f,{profileRevision:null,unitId,deviceGroup:unitId,excerptHash:null,consent:true})
  };
  const a=await build("A",3,1),b=await build("B",0,2),c=await build("C",1,3),other=await build("D",3,4,{...anchor,environmentHash:"b".repeat(64)});
- const extra=await build("A",3,5),obs=[a,b,c,other,extra,a];
+ const extra=await build("A",2,5),dup=await build("A",3,6),obs=[a,b,c,other,extra,dup,a];
  const bindings=[a,b,c,other].map(o=>({unitId:o.unitId,measurementHash:o.measurementHash,anchor:o.anchor}));
  const v=estimatePersonalPreference(r,anchor,obs,bindings);
  assert.equal(v.candidate?.[3],1);assert.equal(v.groups,3);assert.equal(v.count,4);assert.equal(v.autoApply,false);

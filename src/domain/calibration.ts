@@ -27,7 +27,7 @@ export function estimateShape(obs:readonly Bracket[],kind:"Peak"|"Dip",fs:number
  const c=logMedian(obs.map(b=>b.center)),lo=logMedian(obs.map(b=>b.lo)),hi=logMedian(obs.map(b=>b.hi));
  const direction=obs.every(b=>b.cut<0);
  const consistent=obs.length>=2&&obs.some(b=>b.reseated)&&obs.every(a=>obs.every(b=>a.lo<=b.center&&b.center<=a.hi))&&direction;
- const confidence=obs.length<2||!obs.some(b=>b.reseated)?"unknown":consistent?"simulated-consistent":"inconsistent";
+ const confidence:CalibrationRecord["confidence"]=obs.length<2||!obs.some(b=>b.reseated)?"unknown":consistent?"simulated-consistent":"inconsistent";
  const err=(q:number)=>{const [l,h]=shoulders(c,q,fs);return Math.log2(l/lo)**2+Math.log2(h/hi)**2};
  let a=.3,b=10;for(let i=0;i<45;i++){const x=a+(b-a)/3,y=b-(b-a)/3;if(err(x)<err(y))b=y;else a=x}
  const q=(a+b)/2,cut=kind==="Peak"?Math.max(...obs.map(b=>b.cut)):0;

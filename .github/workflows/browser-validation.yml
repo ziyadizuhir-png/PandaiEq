@@ -38,6 +38,7 @@ jobs:
           node --version
           python --version
           npm test
+          npx -y -p typescript@5.8.3 tsc --noEmit
           node research/cross_rig/tests/check.ts
           python -B research/cross_rig/tests/qa.py
           python implementation/mvp/static.py

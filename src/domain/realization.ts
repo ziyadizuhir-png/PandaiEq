@@ -13,7 +13,8 @@ export async function captureFit(context:FitContext,fit:FitResult,rows:readonly 
  const bank=fit.filters.map(quantize),bankHash=await sha(JSON.stringify([context.fs,bank]));
  const requested=rows.map(r=>r.desired),realized=response(bank,targetGrid,context.fs);
  const localResidual=Math.max(...requested.map((v,i)=>Math.abs(v-realized[i])));
- return freeze({...context,identity:await sha(JSON.stringify([context,bankHash,requested])),bankHash,bank,requested,realized,triage:fit.triage,feasible:fit.feasible,localResidual});
+ const {requestId:_,...semantic}=context;
+ return freeze({...context,identity:await sha(JSON.stringify([semantic,bankHash,requested])),bankHash,bank,requested,realized,triage:fit.triage,feasible:fit.feasible,localResidual});
 }
 function compare(a:RealizedFit,b:RealizedFit,experimental:boolean,owner=false){
  const context=(v:RealizedFit)=>JSON.stringify([v.iemId,v.measurementHash,v.anchor,experimental?null:v.basisVersion,v.calibrationBinding,v.fs]);
