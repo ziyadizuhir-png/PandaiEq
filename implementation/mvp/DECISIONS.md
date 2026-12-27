@@ -14,3 +14,18 @@
 - Native S=1 and PK path tested offline. Additional real-time player is silent-sink candidate, not available as an owner audio path. Select fade-through-zero with one bank, immutable PCM copy, ≥250 ms loop and input boundary fade. A/B uses same loop and cursor, no claimed level match. Conservative headroom scheme is provisional and does not certify DAC/SPL. Owner output and sweep remain blocked.
 - CI validates current target export/re-import, experimental projection consent, browser storage/CAS/migration, cache replacement, touch and keyboard. Compact-width CSS correction only (unit wrapping, blank graph and dock clearance); original design retained.
 - Static owner build is a CI artifact only. No public Pages deployment before owner authorization and reference licensing confirmation; no change in repository visibility.
+
+### Owner-authorized testing (27 Dec 2026)
+Session-scoped consent does not open the production scientific gate. Owner
+draft anchor must be explicitly declared native raw same-family with hash-bound
+reference; no inference of fixture equivalence. Default digital volume 25%,
+maximum 50%, conservative -18 dBFS pre-volume input bound; deliberately quiet
+and not an SPL limit. 0.75 s neutral test burst, 2 s minimum rest, 200–8000 Hz
+local step/warble/one-octave sweep, no full-range auto sweep. Separate neutral
+path; manual 3–20 s BS.1770-based excerpt match only, no perceptual claim.
+Calibration paired fit continues refinement for the explicit local goal without
+relaxing global triage, stability or max ten filters. Mid Body fit/audition is
+explicit; no profile migration or global Brilliance. Feedback and blind votes
+are unqualified, local and separately exportable; no estimator input.
+Owner-dependent physical and subjective gates remain outstanding. For test
+details see TEST_RESULTS.md and OWNER_TESTING.md.

@@ -43,3 +43,33 @@ Single coalesced slider → fit end observation: 316.27 ms including 180 ms debo
 
 ## Phase 6C.2–10 update
 See [master checkpoint](MASTER_PHASE_10.md) for current tests and gates. Historical Phase 6B metrics above are unchanged. Audible output, tone, real blind votes and learned target approval remain blocked.
+
+## Owner Testing — final verified code, 27 December 2026
+Commit `6a46b823feebaadb3b2dc57aef73e5d36bcdac44`, [push run 52051595549](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52051595549) and [PR run 52051600248](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52051600248): SUCCESS. Node 36/36, Chromium 151.0.7922.34 browser 16/16. WP16 check 122 settings (max 3.55e-15 dB), Python QA, independent oracle, build/static checks passed. Local Chromium wrapper lacked executable; actual browser CI executed.
+
+| Owner runtime check | 44.1 kHz | 48 kHz | 96 kHz |
+|---|---:|---:|---:|
+| Max magnitude dB | 8.61e-7 | 8.74e-7 | 8.41e-7 |
+| Max wrapped phase rad | 4.85e-8 | 4.78e-8 | 4.85e-8 |
+| Max impulse absolute PCM error | 2.02e-7 | 3.21e-7 | 1.28e-6 |
+| Checked fitted bank stress peak | .06578 | .06537 | .06323 |
+| Fitted stress intersample proxy | .12328 | .12295 | .12091 |
+| Same excerpt match residual LU | 7.11e-15 | 0 | 1.42e-14 |
+| A/B switch wall time ms | 23.6 | 28.9 | 17.9 |
+| Joint calibration local residual dB | .01318 | .00837 | .01285 |
+
+Neutral stress peak .125893, intersample proxy .246341 pre-volume. Tests use
+actual native audio processing with a positively identified silent sink, not
+the owner's DAC. DSP suite: 15 static + 15 stress + 3 transition checks,
+max 8.57e-6 dB, 4.16e-7 rad, 2.13e-7 PCM; transition 8× proxy .08824.
+Tone cap/duration/rest, revocation, stale fit, wrong sample rate, unsafe fit,
+simulated route event, STOP race, no automatic resume, actual-rate UI
+playback and slider update, matched A/B/loop, blind vote, calibration audition,
+Smart Listening accepted loop, Body audition, compatible new-IEM Auto EQ,
+feedback and reload consent all pass. No physical output or owner listening
+assertion. Chromium emulated 320/360/375/390/412/430/1280 px (not hardware);
+migration, deletion, backup, offline, cache update and previous tests pass.
+Desktop emulation p50/p95 ms: startup 100.91/144.99, graph 6.65/9.75,
+fit button to result 149.38/175.70, WAV decode 45.51/47.55.
+Reference TXT not included in shell; verified exact CI ZIP identity in
+PROJECT_STATUS.md. Runtime screenshots and numerical JSON in browser artifact.
