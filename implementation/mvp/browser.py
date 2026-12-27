@@ -445,7 +445,7 @@ def owner_ui(p,ctx):
     p.locator("#ab-a").click();expect(p.locator("#ab-a")).to_have_attribute("aria-pressed","true");p.locator("#ab-b").click()
     expect(p.locator("#prepare-blind")).to_be_enabled(timeout=10000);p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
     p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
-    p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("chosen tuning added to personal learning",timeout=10000)
+    p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("perlu sekurang-kurangnya 1 ulangan",timeout=10000)
     p.locator("#study-skip").click();go(p,"tune")
     p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.once("dialog",lambda d:d.accept());p.locator("#enter-sweep").click()
     p.locator("#sweep-run").click();expect(p.locator("#sweep-status")).to_contain_text("audible experimental",timeout=15000)

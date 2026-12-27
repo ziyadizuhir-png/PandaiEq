@@ -23,7 +23,7 @@ test("registry hashes and strict compatibility",async()=>{
  await assert.rejects(loadRegistry(async p=>(await readFile(p,"utf8"))+(p.endsWith(".txt")?"\n":"")));
 });
 test("strict parsing, raw preservation, gap and no extrapolation",async()=>{
- for(const bad of ["20 1\n20 2","20 1\n19 2","0 1\n20 2","20 NaN\n21 2","20 1\n21 Infinity","20,1\n21 2","20 1 2\n21 2 3","20 1\n21 2junk","20 1\n21 1e1000"])await assert.rejects(parseFR(bad));
+ for(const bad of ["20 1\n20 2","20 1\n19 2","0 1\n20 2","20 NaN\n21 2","20 1\n21 Infinity","20,1\n21 2","20 1 2 3\n21 2 3 4","20 1\n21 2junk","20 1\n21 1e1000"])await assert.rejects(parseFR(bad));
  const raw="* metadata\nfrequency,raw\n20.0,1\n21,2\n1000,3";
  const c=await parseFR(raw);assert.equal(c.raw,raw);assert.equal(interp(c,100),null);assert.equal(interp(c,2000),null);near(aligned(c,1000)!,0);
 });
