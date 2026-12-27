@@ -1,4 +1,4 @@
-// Session-only consent; never persisted or imported as production approval.
+// Internal listening-session identity; never persisted or imported as production approval.
 import {requireThat,coefficients,magnitudePhase,logGrid} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
 import {candidateGain,nativeFilter,renderNativeOffline,supportedRates} from "./native.ts";
@@ -6,14 +6,16 @@ import {renderPCM} from "./offline.ts";
 import {intersampleProxy} from "./loudness.ts";
 const sessions=new WeakSet<OwnerSession>();
 export type OwnerSession={readonly id:string;readonly openedAt:string};
-export function activateOwnerTesting(consent:boolean):OwnerSession{
- requireThat(consent===true,"Explicit Owner Testing consent required");
+export function openListeningSession():OwnerSession{
  const s=Object.freeze({id:crypto.randomUUID(),openedAt:new Date().toISOString()});sessions.add(s);return s
+}
+export function activateOwnerTesting(consent:boolean):OwnerSession{
+ requireThat(consent===true,"Explicit Owner Testing consent required");return openListeningSession()
 }
 export function revokeOwnerTesting(s:OwnerSession){sessions.delete(s)}
 export function ownerTestingActive(s:unknown):s is OwnerSession{return typeof s==="object"&&s!==null&&sessions.has(s as OwnerSession)}
 export const OWNER_VOLUME_MAX=.5,OWNER_VOLUME_DEFAULT=.25;
-export function assertOwnerSession(s:unknown){requireThat(ownerTestingActive(s),"Activate Owner Testing Mode first")}
+export function assertOwnerSession(s:unknown){requireThat(ownerTestingActive(s),"Invalid listening session")}
 export function normalizePCM(channels:readonly Float32Array[]){
  let peak=0;
  requireThat(channels.length>=1&&channels.length<=2&&channels.every(c=>c.length===channels[0].length&&c.length>0),"Mono/stereo PCM required");

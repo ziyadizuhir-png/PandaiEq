@@ -1,3 +1,9 @@
+# Pandai EQ — Direct listening workflow (27 Dec 2026)
+- Owner Testing activation screen removed at owner request. Normal session starts muted; no AudioContext/output is opened by session creation. Explicit Play/Start, actual-rate DSP, headroom, STOP, interruption and bounded tone checks still apply. Single Play prepares the latest compatible fit and starts only if same revision/session; STOP or visibility interruption cancels pending start. With no compatible FR, Play uses checked neutral playback, not an incompatible correction. Seven sliders and existing local data remain unchanged.
+- Simple import: declared raw matching rig/reference is a numerical draft, not certified provenance. Unknown/compensated/mismatched FR remains graph-only. Feedback and diagnostics moved to Settings. No unqualified learning, auto cross-rig or physical/SPL certification.
+- Local Node regression 40/40, build and static check passed. Local Chromium executable absent (wrapper exit 127); updated browser tests target GitHub Actions. Deployment conditional on CI; see Actions for actual results.
+
+## Previous checkpoints
 # Pandai EQ — Owner Testing build (27 Dec 2026)
 Branch `implementation/functional-mvp-cross-rig`, [PR #7](https://github.com/ziyadizuhir-png/PandaiEq/pull/7). Owner expressly authorized private audible testing. Baseline `1ed1350222f866240fd601b114ec90c1aa2d3ac7`. **Verified build: `6a46b823feebaadb3b2dc57aef73e5d36bcdac44`**. No main merge, public deployment or release.
 

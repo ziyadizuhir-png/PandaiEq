@@ -188,11 +188,13 @@ def portability_audio(p,ctx):
     t=time.perf_counter();p.locator("#music").set_input_files({"name":"CI-silence.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
     expect(p.locator("#track-label")).to_contain_text("1.00 s")
     decode_ms=(time.perf_counter()-t)*1000
-    expect(p.locator("#dock [aria-label='Playback blocked']")).to_be_disabled()
+    expect(p.locator("#play-owner")).to_be_enabled()
+    expect(p.locator("#player-sub")).to_contain_text("Muted")
+    assert p.locator("#player-sub").get_attribute("data-source-starts")=="0"
     expect(p.locator("#ab-a")).to_be_disabled()
     p.locator("#loop-start").evaluate("(e)=>{e.value='.6';e.dispatchEvent(new Event('input'))}")
     p.locator("#lock-loop").click();expect(p.locator("#loop-start")).to_be_disabled()
-    return {"experimentalProjection":True,"decodedSilenceMs":decode_ms,"playbackLocked":True,"loopMarkersLocked":True}
+    return {"experimentalProjection":True,"decodedSilenceMs":decode_ms,"directPlayAvailable":True,"noAutoplay":True,"loopMarkersLocked":True}
 
 def touch_keyboard(p,ctx):
     load(p)
@@ -278,18 +280,18 @@ def calibration_workflow(p,ctx):
     for id,v in [("lower","2400"),("center","3000"),("upper","3700")]:p.locator("#"+id).fill(v)
     p.locator("#cut").evaluate("e=>{e.value=-2;e.dispatchEvent(new Event('input'))}")
     p.locator("#repeat").click();p.locator("#repeat-cut").fill("-1.5");p.locator("#reseat").check()
-    p.locator("#compare-brackets").click();expect(p.locator("#repeat-outcome")).to_contain_text("simulated-consistent")
+    p.locator("#compare-brackets").click();expect(p.locator("#repeat-outcome")).to_contain_text("owner experimental")
     p.locator("#calmusic [data-go=calresult]").click();p.locator("#save-cal-draft").click()
-    expect(p.locator("#cal-saved")).to_contain_text("silent draft")
+    expect(p.locator("#cal-saved")).to_contain_text("experimental calibration draft")
     p.locator("#cal-saved").get_by_text("Preview paired fit").click()
     d=fit_wait(p);expect(p.locator("#cal-preview-status")).to_contain_text("NOT applied")
     assert d["filters"]==base["filters"]
     set_slider(p,1,.5);fit_wait(p);expect(p.locator("#cal-preview-status")).to_contain_text("NOT applied")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");go(p,"iems")
     p.locator(".record").filter(has_text="Synthetic calibration unit").get_by_text("Tune",exact=True).click()
-    p.locator("#tune [data-go=calibration]").click();expect(p.locator("#cal-saved")).to_contain_text("silent draft")
+    p.locator("#tune [data-go=calibration]").click();expect(p.locator("#cal-saved")).to_contain_text("experimental calibration draft")
     p.screenshot(path=str(OUT/"calibration-silent.png"),full_page=True)
-    return {"savedRestored":True,"pairedPreviewOnly":True,"audioBlocked":True,"subjectiveValidation":False}
+    return {"savedRestored":True,"pairedPreviewOnly":True,"noAutomaticTone":True,"subjectiveValidation":False}
 
 def smart_listening(p,ctx):
     load(p);import_iem(p,"Synthetic segment test","5128");p.locator("#fit").click();fit_wait(p)
@@ -308,7 +310,7 @@ def smart_listening(p,ctx):
     p.evaluate("()=>{document.querySelector('#suggest').click();document.querySelector('#smart-cancel').click()}")
     expect(p.locator("#smart-copy")).to_contain_text("Cancelled");expect(p.locator("#accept-loop")).to_be_disabled()
     start=time.perf_counter();p.locator("#suggest").click()
-    expect(p.locator("#smart-copy")).to_contain_text("offline ranking only",timeout=35000)
+    expect(p.locator("#smart-copy")).to_contain_text("local ranking",timeout=35000)
     elapsed=(time.perf_counter()-start)*1000;metrics=p.locator("#smart-metrics").inner_text()
     expect(p.locator("#accept-loop")).to_be_enabled()
     # Suggested loop never applied until explicitly accepted.
@@ -350,18 +352,17 @@ def master_workflow(p,ctx):
     p.locator("#music").set_input_files({"name":"CI-pair.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
     expect(p.locator("#track-label")).to_contain_text("6.00 s")
     p.locator("#lock-loop").click();p.locator("#prepare-blind").click()
-    expect(p.locator("#blind-study")).to_be_visible()
-    expect(p.locator("#blind-state")).to_contain_text("Offline pair prepared",timeout=35000)
+    expect(p.locator("#toast")).to_contain_text("Prepare actual-rate music and fit")
+    expect(p.locator("#listen")).to_be_visible()
     expect(p.locator("#vote-a")).to_be_disabled();expect(p.locator("#vote-tie")).to_be_disabled()
     p.screenshot(path=str(OUT/"wp17-blind-locked.png"),full_page=True)
-    p.locator("#study-skip").click()
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");go(p,"sound")
     expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
     p.locator("#observations").get_by_text("Delete draft").click()
     expect(p.locator("#learning-status")).to_contain_text("0 draft observations")
     p.locator("#learn-undo").click();expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
     p.locator("#sound [data-go=research]").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
-    return {"synthetic":True,"quantizedDelta":True,"isolatedBody":True,"blindOfflineMatched":True,"votesLocked":True,"draftPersistenceUndo":True}
+    return {"synthetic":True,"quantizedDelta":True,"isolatedBody":True,"blindRequiresActualRate":True,"votesLockedUntilAudition":True,"draftPersistenceUndo":True}
 
 def lifecycle(p,ctx):
     load(p)
@@ -376,16 +377,25 @@ def owner_audio(p,ctx):
     return result
 
 def owner_ui(p,ctx):
-    # Exercise actual production Owner Testing entry, with a browser-supported
+    # Exercise ordinary Play with a browser-supported
     # positively identified silent destination. Not physical audio evidence.
     p.add_init_script("""(() => {const Native=window.AudioContext;window.AudioContext=class extends Native {
       constructor(opts={}){super({...opts,sinkId:{type:"none"}});if(this.sinkId?.type!=="none")throw Error("No silent sink")}
     }})()""")
-    load(p);p.locator("#owner-banner").click();p.locator("#owner-consent").check();p.locator("#owner-activate").click()
+    load(p);assert p.locator("#owner-banner,#owner-activate,#owner-consent").count()==0
+    expect(p.locator("#play-owner")).to_be_disabled()
+    p.locator("#dock [data-go=listen]").click()
+    buf=io.BytesIO()
+    with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(48000);f.writeframes(bytes(48000*2))
+    p.locator("#music").set_input_files({"name":"CI-neutral.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
+    expect(p.locator("#track-label")).to_contain_text("1.00 s")
+    assert p.locator("#player-sub").get_attribute("data-source-starts")=="0"
+    p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Neutral diagnostic",timeout=15000)
+    p.locator("#dock-stop").click();expect(p.locator("#player-sub")).to_contain_text("muted")
     go(p,"iems");p.locator("#iems [data-go=import]").first.click()
     p.locator("#model").fill("CI owner experimental")
     p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#quick-consent").check()
+    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB")
     p.locator("#import-form [type=submit]").click();expect(p.locator("#current")).to_have_text("CI owner experimental");fit_wait(p)
     expect(p.locator("#context")).to_contain_text("owner experimental")
     p.locator("#dock [data-go=listen]").click();fs=48000;t=np.arange(fs*8)/fs
@@ -393,8 +403,9 @@ def owner_ui(p,ctx):
     with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
     p.locator("#music").set_input_files({"name":"CI-owner.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
     expect(p.locator("#track-label")).to_contain_text("8.00 s")
+    assert p.locator("#player-sub").get_attribute("data-source-starts")=="0"
     p.locator("#play-owner").click();expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000)
-    p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=15000)
+    expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
     go(p,"tune")
     # Keep dispatching input while the worker fits, not merely after drag ends.
     drag=p.evaluate("""async()=>{const s=document.querySelector('#slider-3'),p=document.querySelector('#player-sub'),original=p.dataset.appliedIdentity,starts=p.dataset.sourceStarts;
@@ -445,20 +456,19 @@ def owner_ui(p,ctx):
     expect(p.locator("#body-status")).to_contain_text("Applied experimental Mid Body",timeout=45000);p.locator("#body-six").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
     p.locator("#dock-stop").click();go(p,"sound");answer(p,"CI manual");p.locator("#revision").click();expect(p.locator("#revisions")).to_contain_text("CI manual")
     go(p,"iems");p.locator("#iems [data-go=import]").first.click();p.locator("#model").fill("CI destination experimental");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#quick-consent").check();p.locator("#import-form [type=submit]").click()
+    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);go(p,"iems")
     answer(p,"");p.locator(".record").filter(has_text="CI destination experimental").get_by_text("Apply saved My Sound").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);expect(p.locator("#slider-2")).to_have_value("1.5")
     expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ")
-    p.locator("#dock-stop").click();p.locator("#owner-banner").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
+    p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("[data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
     expect(p.locator("#feedback-count")).to_contain_text("2 local")
     data,_=download(p,"#feedback-export");record=json.loads(data)
     assert record["qualified"] is False and len(record["observations"])==2 and all(not x["qualified"] for x in record["observations"])
     p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
-    p.locator("#owner-deactivate").click();expect(p.locator("#owner-state")).to_contain_text("Inactive")
-    expect(p.locator("#play-owner")).to_be_disabled()
+    expect(p.locator("#player-sub")).to_contain_text("muted")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()
-    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"continuousDrag":drag,"loopAB":True,"blindExperimentalVote":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"reloadRequiresConsent":True,"physicalOutputValidated":False}
+    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"continuousDrag":drag,"loopAB":True,"blindExperimentalVote":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"directNeutralWithoutFR":True,"noActivationRequired":True,"reloadMutedUntilImport":True,"physicalOutputValidated":False}
 
 def offline(p,ctx):
     load(p);import_iem(p,"CI offline","5128")

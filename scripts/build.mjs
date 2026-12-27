@@ -21,7 +21,7 @@ console.log('Built dist/ (zero runtime dependencies)');
 // Content-addressed app shell. Only built public assets are cached.
 import {createHash} from 'node:crypto';
 if(!publicShell)await fs.copyFile(new URL('scripts/owner-start.py',root),new URL('dist/owner-start.py',root));
-await fs.writeFile(new URL('dist/build-info.json',root),JSON.stringify({commit:process.env.GITHUB_SHA??'local-unverified',basis:'tune-seven-v1',audio:'owner-testing-session-gated',experimentalBody:'body-experiment-v1',publicShell},null,2));
+await fs.writeFile(new URL('dist/build-info.json',root),JSON.stringify({commit:process.env.GITHUB_SHA??'local-unverified',basis:'tune-seven-v1',audio:'personal-listening-runtime-checked',experimentalBody:'body-experiment-v1',publicShell},null,2));
 for(const f of ['manifest.webmanifest','icon.svg'])await fs.copyFile(new URL(f,root),new URL('dist/'+f,root));
 const {writeIcons}=await import('./pwa-icons.mjs');await writeIcons(new URL('dist/',root));
 const collect=async(dir)=>{const names=[];for(const e of await fs.readdir(new URL('dist/'+dir,root),{withFileTypes:true})){const p=dir+e.name;if(e.isDirectory())names.push(...await collect(p+'/'));else names.push(p)}return names};

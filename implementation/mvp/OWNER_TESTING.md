@@ -1,12 +1,12 @@
-# Owner Testing Mode
-This is a session-scoped experimental owner testing build, not a scientifically qualified production release. The static shell may be served on HTTPS without distributing pilot curves or owner data.
+# Personal listening & local feedback
+The ordinary Tune and Listening screens offer direct personal listening without activation; this is an experimental build, not a scientifically qualified production release. The static shell may be served on HTTPS without distributing pilot curves or owner data.
 It separates the **digital audio gate** from scientific and reference-provenance
 approval. The old production gate remains false. There is no automatic learning
 from these tests, no cross-rig conversion/pooling, no calibration transfer and
 no automatic target application. No user data is uploaded.
 
 ## Android / Chrome hosted PWA (preferred once deployment is verified)
-- Open the verified experimental PWA: https://ziyadizuhir-png.github.io/PandaiEq/ (build 911a3cc746c5c4b23fa1d4f6f09f31d79b4079a8). Chrome menu → Install app when offered, then launch from Home.
+- Open the verified experimental PWA: https://ziyadizuhir-png.github.io/PandaiEq/ (semak build-info.json untuk versi sebenar). Chrome menu → Install app when offered, then launch from Home.
 - On first online launch the app automatically retrieves both already-hosted originals from the pinned public GitHub repository revision, verifies their exact hashes and stores them locally. No Termux or manual reference selection is normally needed. If download fails, retry or select only the missing original file(s). Never edit the file or bypass hash verification.
 - Backup first before clearing site data, or migrating from the old loopback origin; installed HTTPS and localhost have separate storage. Reference curves and music are not in public assets or public service-worker caches. Updates are offered explicitly.
 - The following loopback procedure is fallback only.
@@ -29,18 +29,16 @@ no automatic target application. No user data is uploaded.
    Use the same origin/port to preserve IndexedDB. Do not expose the server
    to LAN or internet. Do not use an older cached build; close other tabs and
    reopen, check build-info.json if necessary.
-5. For cleanup STOP and deactivate; Ctrl+C in Termux. Export My Sound/library
+5. For cleanup STOP; Ctrl+C in Termux. Export My Sound/library
    plus the separate feedback report before clearing browser site data.
 
 ## Owner checklist (BM)
 - Mulakan dengan volume hardware rendah dan hentikan EQ luaran bagi mengelakkan
-  EQ bertindih. Buka Owner Testing → baca amaran → consent → Activate.
+  EQ bertindih. Buka Pandai EQ; tiada mode atau pengaktifan tambahan.
 - Import FR raw; isi nama, rig, units Hz/dB, pilih reference sepadan, tandakan
   deklarasi fit/seal jika benar. Advanced hanya untuk bukti domain terperinci.
   Draf keluarga rig bukan bukti fixture setara.
-- Import muzik sendiri (mono/stereo; max 128 MiB compressed, 256 MiB decoded; no silent truncation). Full Track Loop default. Tekan Play untuk siapkan
-  actual-rate fit; tekan Play semula setelah status checked. Neutral diagnostic
-  ialah pilihan eksplisit tanpa correction. Laraskan tujuh slider termasuk Mid Body dan semak
+- Import muzik sendiri (mono/stereo; max 128 MiB compressed, 256 MiB decoded; no silent truncation). Full Track Loop default. Tekan Play sekali untuk siapkan actual-rate fit dan mula selepas semakan. Tanpa FR serasi, Play menggunakan neutral diagnostic; tiada correction tidak serasi. STOP membatalkan persediaan. Laraskan tujuh slider termasuk Mid Body dan semak
   fitted/applied distinction; jika fit failed, jangan paksa.
 - Uji STOP, pause, seek, loop, bypass, DAC attach/detach, screen lock/background.
   Jangan naikkan volume mendadak: digital cap bukan SPL. Jika senyap,
@@ -62,7 +60,7 @@ no automatic target application. No user data is uploaded.
   reference; Apply saved My Sound with explicit manual consent; listen only
   after independent fit checks. Unknown rig, compensated/mismatch/leak cases
   remain graph-only. No automatic cross-rig use.
-- Owner Testing → pilih fungsi → Pass / Fail / Unsure + comment optional.
+- Settings → Feedback & diagnostics → pilih fungsi → Pass / Fail / Unsure + comment optional.
   Download validation report. Review comments before sharing. No audio,
   FR, music hashes, or IEM names in diagnostic report. The feedback journal is
   separate from IndexedDB My Sound and from scientifically qualified observations.

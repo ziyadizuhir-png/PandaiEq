@@ -1,3 +1,6 @@
+## Direct listening update
+Normal Play/Start no longer requires Owner Testing activation. Runtime audio checks and explicit playback remain mandatory; scientific and physical qualification have not been changed. FR raw matching selected rig/reference uses an item-scoped draft; unknown/incompatible stays graph-only. New browser regression checks absence of activation screen, no autoplay, one-tap checked playback/neutral playback, STOP and feedback persistence. See current Actions for executed results; historical gate records below describe their own checkpoints.
+
 # Phase 6B — Validation matrix
 | Gate | Implementation and evidence | Status |
 |---|---|---|
