@@ -33,6 +33,15 @@ export function interp(c:Curve,f:number,gaps=true):number|null{
 export function aligned(c:Curve,f:number,gaps=true):number|null{
   const zero=interp(c,1000,gaps),v=interp(c,f,gaps);return zero===null||v===null?null:v-zero;
 }
+export function bandOffset(c:Curve,lo=500,hi=2000,gaps=true):number|null{
+  const vals:number[]=[];
+  for(let i=0;i<=24;i++){const f=lo*(hi/lo)**(i/24),v=interp(c,f,gaps);if(v!==null)vals.push(v)}
+  if(vals.length>=5)return vals.reduce((s,v)=>s+v,0)/vals.length;
+  return interp(c,1000,gaps);
+}
+export function bandAligned(c:Curve,f:number,gaps=true,lo=500,hi=2000):number|null{
+  const zero=bandOffset(c,lo,hi,gaps),v=interp(c,f,gaps);return zero===null||v===null?null:v-zero;
+}
 export function validateRig(r:Rig|null):r is Rig{
   return !!r&&["5128","711"].includes(r.family)&&[r.fixture,r.calibration,r.transformHistory].every(v=>typeof v==="string"&&v.trim()&&!/^(unknown|n\/a|\?)$/i.test(v.trim()))&&(r.representation==="raw"?r.baselineHash===null:r.representation==="compensated"&&typeof r.baselineHash==="string"&&/^[a-f0-9]{64}$/.test(r.baselineHash));
 }

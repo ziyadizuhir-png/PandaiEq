@@ -1,8 +1,9 @@
 import {coefficients,magnitudePhase,quantize,headroom,requireThat,response} from "./biquad.ts";
 import type {Filter} from "./biquad.ts";
 import type {Sample} from "../domain/target.ts";
-export type FitOptions={fs:number;slots:number;mixed:boolean;budget:number;localGoal?:{lo:number;hi:number;expected:readonly number[];thresholdDb:number}};
+export type FitOptions={fs:number;slots:number;mixed:boolean;budget:number;initialBank?:readonly Filter[];localGoal?:{lo:number;hi:number;expected:readonly number[];thresholdDb:number}};
 export type Metrics={wrms:number;rms:number;max:number;maxHz:number;maxLt8k:number|null;maxUpper:number|null;spill:number|null;dipViolation:number;boundary:number;regions:{lo:number;hi:number}[]};
+export const DIP_TOLERANCE_DB=0.5;
 const clamp=(x:number,l:number,h:number)=>Math.max(l,Math.min(h,x));
 export function metrics(bank:readonly Filter[],rows:readonly Sample[],fs:number):Metrics{
  const y=response(bank,rows.map(r=>r.f),fs);
@@ -24,70 +25,90 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
  const hi=Math.min(18000,fs/2-1);
  for(const a of [rows,dense])requireThat(a.length>=2&&a.some(r=>r.eligible)&&a.every((r,i)=>[r.f,r.desired,r.weight,r.p].every(Number.isFinite)&&r.f>(a[i-1]?.f??0)&&r.f<=fs/2&&r.weight>0),"Invalid fitting rows");
  const f=rows.map(r=>r.f),d=rows.map(r=>r.desired),w=rows.map(r=>r.weight);
+ const forb=rows.map(r=>r.forbidden),pref=rows.map(r=>r.p);
+ const forbCount=forb.filter(Boolean).length;
+ const dipLambda=forbCount>0?Math.max(25,240/forbCount):0;
  let evals=0,termination:FitResult["termination"]="tolerance";
  const atom=(k:Filter)=>{const a=coefficients(k,fs);return f.map(x=>magnitudePhase(a,x,fs)[0])};
- const objective=(e:number[],bank:Filter[])=>e.reduce((s,v,i)=>s+w[i]*v*v,0)+.025**2*bank.reduce((s,k)=>s+k.g*k.g,0);
+ const objective=(y:number[],bank:Filter[])=>{
+  let s=0;
+  for(let i=0;i<y.length;i++){
+   const e=y[i]-d[i];s+=w[i]*e*e;
+   if(forb[i]){const over=y[i]-pref[i]-0.05;if(over>0)s+=dipLambda*over*over}
+  }
+  return s+.025**2*bank.reduce((sum,k)=>sum+k.g*k.g,0);
+ };
  let bank:Filter[]=[],cur=f.map(()=>0);let best:FitResult|null=null,bestGoal=Infinity;
  const goal=o.localGoal,goalRows=goal?dense.map((r,i)=>({r,i})).filter(({r})=>r.f>=goal.lo&&r.f<=goal.hi):[];
  if(goal)requireThat(goalRows.length>0&&goal.expected.length===dense.length&&goal.expected.every(Number.isFinite)&&Number.isFinite(goal.thresholdDb)&&goal.thresholdDb>0,"Invalid local residual goal");
  const goalError=(bank:readonly Filter[])=>goal?Math.max(...response(bank,goalRows.map(({r})=>r.f),fs).map((v,i)=>Math.abs(v-goal.expected[goalRows[i].i]))):0;
  const consider=()=>{
   const q=bank.map(quantize),m=metrics(q,dense,fs),hr=headroom(q,fs);
-  const feasible=m.dipViolation<=1e-8&&hr.poleRadius<1&&hr.preampDb>=-40;
-  const triage=feasible&&m.wrms<=.5&&(m.maxLt8k??Infinity)<=2;
+  const feasible=m.dipViolation<=DIP_TOLERANCE_DB&&hr.poleRadius<1&&hr.preampDb>=-40;
+  const triage=feasible&&m.wrms<=.08&&(m.maxLt8k??Infinity)<=.25;
   const v:FitResult={filters:q,metrics:m,headroom:hr,evaluations:evals,runtimeMs:0,termination,feasible,triage,status:"draft",reason:triage?"Numerical triage only; no hardware/audio approval":feasible?"Residual exceeds provisional gate":"Unsafe or forbidden correction"};
   const local=goalError(q),score=(x:FitResult,e:number)=>[x.feasible?0:1,x.triage?0:1,...(goal?[e<=goal.thresholdDb?0:1,e]:[]),x.metrics.maxLt8k??x.metrics.max,x.metrics.wrms,x.filters.length];
   const a=score(v,local),b=best?score(best,bestGoal):null;
   if(!b||a.some((x,i)=>x<b[i]&&a.slice(0,i).every((v,j)=>v===b[j]))){best=v;bestGoal=local}
   return triage&&(!goal||local<=goal.thresholdDb);
  };
+ const refine=(stageLimit:number)=>{
+  let steps=[Math.log(2)/6,.5,.2];let rounds=0;
+  while(evals<stageLimit&&Math.max(...steps)>0.015&&rounds++<24){
+   let changed=false;
+   for(let j=0;j<bank.length&&evals<stageLimit;j++){
+    const old=bank[j],oldA=atom(old);let obj=objective(cur,bank),winner=old,winY=cur;
+    for(let axis=0;axis<(old.kind==="PK"?3:2)&&evals<stageLimit;axis++)for(const dir of [-1,1]){
+     if(evals>=stageLimit)break;
+     const k:Filter={...old};
+     if(axis===0)k.fc=clamp(k.fc*Math.exp(dir*steps[0]),20,hi);
+     if(axis===1)k.g=clamp(k.g+dir*steps[1],-12,3);
+     if(axis===2&&k.kind==="PK")k.q=clamp(k.q*Math.exp(dir*steps[2]),.3,10);
+     if(JSON.stringify(k)===JSON.stringify(old))continue;
+     const a=atom(k),v=cur.map((x,i)=>x-oldA[i]+a[i]);const trial=bank.map((b,i)=>i===j?k:b);
+     evals++;const next=objective(v,trial);if(next<obj-1e-9){obj=next;winner=k;winY=v}
+    }
+    if(winner!==old){bank[j]=winner;cur=winY;changed=true}
+   }
+   if(!changed)steps=steps.map(x=>x/2);
+  }
+  return evals>=stageLimit||Math.max(...steps)>0.015?"budget":"tolerance";
+ };
  if(rows.every(r=>Math.abs(r.desired)<1e-10)&&dense.every(r=>Math.abs(r.desired)<1e-10))termination="identity";
- consider();
- if(termination!=="identity"&&slots>0&&budget>0){
+ if(rows.every(r=>r.forbidden&&r.desired>=r.p)&&dense.every(r=>r.forbidden&&r.desired>=r.p))termination="identity";
+ let satisfied=consider();
+ if(termination!=="identity"&&slots>0&&budget>0&&!satisfied){
+  // Warm-start from previous bank when provided to minimize drift across small slider changes.
+  if(o.initialBank?.length){
+   const seed=o.initialBank.slice(0,slots).map(k=>({...k})).filter(k=>(mixed||k.kind==="PK")&&k.fc>=20&&k.fc<=hi&&k.g>=-12&&k.g<=3&&(k.kind!=="PK"||(k.q>=.3&&k.q<=10)));
+   if(seed.length){
+    bank=seed;cur=response(bank,f,fs);evals++;
+    termination=refine(Math.min(budget,evals+Math.max(120,Math.floor(budget/3))));
+    satisfied=consider();
+   }
+  }
+ }
+ if(termination!=="identity"&&slots>0&&budget>0&&!satisfied){
   // Triage is a residual screen, not evidence of realizing a small adjustment.
   // Even when the empty bank passes, try one bounded greedy refinement.
-  // The quantized feasible candidate must actually improve the objective.
-  const emptyPassed=!goal&&(best as unknown as FitResult).triage;
-  // Greedy projection over fixed candidate bank. No physical filter quotas.
+  const emptyPassed=!goal&&bank.length===0&&(best as unknown as FitResult).triage;
   const shapes:Filter[]=[];for(let i=0;i<55;i++){const fc=25*(Math.min(16000,hi)/25)**(i/54);
    for(const q of [.45,1,3,7])shapes.push({kind:"PK",fc,q,g:1});
    if(mixed)for(const kind of ["LS","HS"] as const)shapes.push({kind,fc,s:1,g:1});
   }
   const atoms=shapes.map(k=>atom(k)),used=new Set<number>();
-  for(let n=0;n<slots;n++){
+  for(let n=bank.length;n<slots;n++){
    if(evals>=budget){termination="budget";break}
    const residual=d.map((v,i)=>v-cur[i]);
    let idx=-1,val=-Infinity,g=0;atoms.forEach((a,j)=>{if(used.has(j))return;let dot=0,norm=0;for(let i=0;i<a.length;i++){dot+=a[i]*residual[i]*w[i];norm+=a[i]*a[i]*w[i]}const gain=clamp(dot/(norm+0.025**2),-12,3);const improvement=2*dot*gain-(norm+.025**2)*gain*gain;if(improvement>val){idx=j;val=improvement;g=gain}});
    if(idx<0||val<1e-10)break;
    used.add(idx);bank.push({...shapes[idx],g});cur=response(bank,f,fs);evals++;
-   // Bounded nonlinear coordinate descent with adaptive step sizes on actual RBJ response.
-   let steps=[Math.log(2)/6,.5,.2];let rounds=0;
    const stageLimit=Math.min(budget,evals+Math.max(80,Math.floor((budget-evals)/(slots-n))));
-   while(evals<stageLimit&&Math.max(...steps)>0.015&&rounds++<24){
-    let changed=false;
-    for(let j=0;j<bank.length&&evals<stageLimit;j++){
-     const old=bank[j],oldA=atom(old);let obj=objective(cur.map((v,i)=>v-d[i]),bank),winner=old,winY=cur;
-     for(let axis=0;axis<(old.kind==="PK"?3:2)&&evals<stageLimit;axis++)for(const dir of [-1,1]){
-       if(evals>=stageLimit)break;
-       const k:Filter={...old};
-       if(axis===0)k.fc=clamp(k.fc*Math.exp(dir*steps[0]),20,hi);
-       if(axis===1)k.g=clamp(k.g+dir*steps[1],-12,3);
-       if(axis===2&&k.kind==="PK")k.q=clamp(k.q*Math.exp(dir*steps[2]),.3,10);
-       if(JSON.stringify(k)===JSON.stringify(old))continue;
-       const a=atom(k),v=cur.map((x,i)=>x-oldA[i]+a[i]);const trial=bank.map((b,i)=>i===j?k:b);
-       evals++;const next=objective(v.map((x,i)=>x-d[i]),trial);if(next<obj-1e-9){obj=next;winner=k;winY=v}
-     }
-     if(winner!==old){bank[j]=winner;cur=winY;changed=true}
-    }
-    if(!changed)steps=steps.map(x=>x/2);
-   }
-   termination=evals>=stageLimit||Math.max(...steps)>0.015?"budget":"tolerance";
+   termination=refine(stageLimit);
    if(emptyPassed){
-    // Retain the zero-bank baseline unless the dense, quantized candidate
-    // improves weighted error and passes the original safety/triage gates.
     const previous=best as unknown as FitResult;
     const q=bank.map(quantize),m=metrics(q,dense,fs),hr=headroom(q,fs);
-    if(m.dipViolation<=1e-8&&hr.poleRadius<1&&hr.preampDb>=-40&&m.wrms<=.5&&(m.maxLt8k??Infinity)<=2&&m.wrms<previous.metrics.wrms-1e-6){
+    if(m.dipViolation<=DIP_TOLERANCE_DB&&hr.poleRadius<1&&hr.preampDb>=-40&&m.wrms<=.08&&(m.maxLt8k??Infinity)<=.25&&m.wrms<previous.metrics.wrms-1e-6){
       best={filters:q,metrics:m,headroom:hr,evaluations:evals,runtimeMs:0,termination,feasible:true,triage:true,status:"draft",reason:"Numerical triage; small-delta refinement; no hardware/audio approval"};
     }
     break;

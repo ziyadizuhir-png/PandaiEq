@@ -1,7 +1,7 @@
 import {response,requireThat,logGrid} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
-import {aligned,freeze,parseFR,sha} from "./fr.ts";
-import type {Measurement} from "./fr.ts";
+import {aligned,bandOffset,interp,freeze,parseFR,sha} from "./fr.ts";
+import type {Curve,Measurement} from "./fr.ts";
 import {ownerDraftEligibility} from "./owner-draft.ts";
 import type {OwnerDraft} from "./owner-draft.ts";
 import {compatibility} from "./registry.ts";
@@ -52,17 +52,41 @@ export function responseLayers(r:Reference,z:Controls,b:Basis,f:readonly number[
  const personalPreference=isSeven(b)?responseLayers(r,legacySix(z),pilot,f).personalPreference.map((v,i)=>v+(z[3]===0?0:controls[2][i])):tilt.map((v,i)=>v+controls.reduce((sum,c)=>sum+c[i],0));
  return freeze({reference,tilt,controls,personalPreference,calibration:f.map(()=>0),globalTransferActive:false});
 }
+const smoothstep=(t:number)=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x)};
+// 1/3-octave smoothing for residual deviation (m - r) above 7 kHz so coupler peaks
+// are softened without disturbing exact identity (m === r -> 0 dB everywhere).
+function smoothDeviationThirdOct(m:Curve,r:Curve,f:number,mOff:number,rOff:number):number|null{
+ let sum=0,count=0;
+ for(let i=-4;i<=4;i++){const x=f*2**(i/24),mv=interp(m,x),rv=interp(r,x);if(mv!==null&&rv!==null){sum+=(mv-mOff)-(rv-rOff);count++}}
+ return count?sum/count:null;
+}
 export type Sample={f:number;desired:number;weight:number;eligible:boolean;forbidden:boolean;p:number};
 export function compose(r:Reference,m:Measurement,z:Controls,b:Basis,review:Review|undefined,f:readonly number[],ownerDraft?:OwnerDraft){
  const check=compatibility(r,m,review);requireThat(check.eligible||(ownerDraftEligibility(r,m,ownerDraft).eligible),check.reason);
- const layers=responseLayers(r,z,b,f),p=layers.personalPreference,t=layers.reference.map((v,i)=>v+p[i]);
+ const layers=responseLayers(r,z,b,f),p=layers.personalPreference;
+ const refBand=bandOffset(r.curve,500,2000),measBand=bandOffset(m.curve,500,2000);
+ requireThat(refBand!==null&&measBand!==null,"Missing alignment band");
  const rows:Sample[]=f.map((x,i)=>{
-  const a=aligned(m.curve,x),u=m.uncertainty.find(v=>x>=v.lo&&x<=v.hi);
-  const valid=a!==null&&x<8000&&(r.family!=="711"||x>=100)&&u?.usable!==false;
-  const l=aligned(m.curve,x/2**(1/6)),h=aligned(m.curve,x*2**(1/6));
-  const dip=valid&&l!==null&&h!==null&&(l+h)/2-a!>=6;
-  const desired=(valid?t[i]-a!:p[i])+layers.calibration[i];
-  return {f:x,desired:dip?Math.min(desired,p[i]):desired,weight:valid?(u?.sdDb==null?1:1/(1+u.sdDb**2)):.15,eligible:valid,forbidden:!!dip,p:p[i]};
+  const rawM=interp(m.curve,x),rawR=interp(r.curve,x);
+  requireThat(rawR!==null,"Reference coverage gap");
+  const devRaw=rawM===null?null:(rawM-measBand!)-(rawR-refBand!);
+  let dev=devRaw;
+  // Blend smoothly into 1/3-octave smoothed deviation across 7-9 kHz.
+  if(devRaw!==null&&x>7000){const sm=smoothDeviationThirdOct(m.curve,r.curve,x,measBand!,refBand!);if(sm!==null){const t=smoothstep((x-7000)/2000);dev=devRaw*(1-t)+sm*t}}
+  const u=m.uncertainty.find(v=>x>=v.lo&&x<=v.hi);
+  const valid=dev!==null&&x<=16000&&(r.family!=="711"||x>=100)&&u?.usable!==false;
+  const l=aligned(m.curve,x/2**(1/6)),h=aligned(m.curve,x*2**(1/6)),cur=aligned(m.curve,x);
+  const dip=valid&&x<8000&&l!==null&&h!==null&&cur!==null&&(l+h)/2-cur>=6;
+  const rawDesired=(dev!==null?p[i]-dev:p[i])+layers.calibration[i];
+  // Smoothly taper off residual correction above 16 kHz (no step jump at band edges).
+  let desired=rawDesired;
+  if(dev!==null&&x>16000){const fade=1-smoothstep((x-16000)/3000);desired=p[i]+(rawDesired-p[i])*fade}
+  let wBase=1;
+  if(x>8000)wBase=1-0.65*smoothstep(Math.log2(x/8000));
+  if(x>16000)wBase=0.35-0.2*smoothstep((x-16000)/3000);
+  if(r.family==="711"&&x<100)wBase=0.15+0.85*smoothstep((x-40)/60);
+  const weight=valid?(u?.sdDb==null?wBase:wBase/(1+u.sdDb**2)):.15;
+  return {f:x,desired:dip?Math.min(desired,p[i]):desired,weight,eligible:valid,forbidden:!!dip,p:p[i]};
  });
  requireThat(rows.some(x=>x.eligible),"No reliable overlap");
  return freeze(rows);

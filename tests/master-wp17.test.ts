@@ -22,7 +22,7 @@ test("WP17 isolated early-triage 800 and 7500 Hz, no forced unsafe filter",()=>{
  for(const [fc,g,q] of [[800,1.5,1],[7500,2,1.5]]){
   const k={kind:"PK",fc,g,q} as const,a=rows(k,trainingGrid()),b=rows(k,validationGrid());
   const empty=fit(a,b,{...o,slots:0}),v=fit(a,b,o);
-  assert(empty.triage);assert(v.filters.length>0&&v.filters.length<=10&&v.triage&&v.feasible&&v.metrics.wrms<empty.metrics.wrms);
+  assert(!empty.triage);assert(v.filters.length>0&&v.filters.length<=10&&v.triage&&v.feasible&&v.metrics.wrms<empty.metrics.wrms);
   console.log("WP17 early triage",JSON.stringify({fc,emptyWrms:empty.metrics.wrms,wrms:v.metrics.wrms,peakResidual:v.metrics.max,filters:v.filters.length,runtimeMs:v.runtimeMs,preamp:v.headroom.preampDb}));
   const forbidden=a.map(x=>({...x,forbidden:true})),forbiddenDense=b.map(x=>({...x,forbidden:true}));
   assert.equal(fit(forbidden,forbiddenDense,o).filters.length,0);
