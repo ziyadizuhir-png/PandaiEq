@@ -9,7 +9,7 @@ import {candidateGain,createNativeChain,loopSlice,supportedRates,validateLoop} f
 import {assertOwnerSession,ownerTestingActive,verifyOwnerBank,normalizePCM,OWNER_VOLUME_MAX,OWNER_VOLUME_DEFAULT} from "./owner.ts";
 import type {OwnerSession} from "./owner.ts";
 import {verifyAudioGate} from "./offline.ts";
-import {stimulus,logSweep,sweepFrequency} from "./stimulus.ts";
+import {stimulus,logSweep,sweepFrequency,sweepDuration} from "./stimulus.ts";
 type Condition="A"|"B";
 type Chain=ReturnType<typeof createNativeChain>;
 type Active={source:AudioBufferSourceNode;chain:Chain;start:number;offset:number};
@@ -53,6 +53,8 @@ export class CandidatePlayer{
  private pausedSweep:{lo:number;hi:number;seconds:number;reverse:boolean;offset:number;neutral:boolean}|null=null;
  private restUntil=0;
  private decodedScale=1;
+ private sweepVolume=.75;
+ private manualTone:{osc:OscillatorNode;chain:ReturnType<typeof createNativeChain>;neutral:boolean;freq:number}|null=null;
  private contextEpoch=0;
  private authorized(){if(this.session){requireThat(verifyAudioGate().enabled,"Audio unavailable");assertOwnerSession(this.session)}}
  private get ownerMode(){return this.session!==null}
@@ -119,7 +121,7 @@ export class CandidatePlayer{
   if(a){const g=a.chain.output.gain;g.cancelScheduledValues(this.ctx.currentTime);g.setValueAtTime(0,this.ctx.currentTime);a.source.onended=null;try{a.source.stop()}catch{}a.source.disconnect();a.chain.disconnect()}
  }
  stop(reason="STOP"){
-  this.generation++;this.busy=false;this.detach();this.pausedSweep=null;
+  this.generation++;this.busy=false;this.detach();this.pausedSweep=null;this.stopManualTone();
   if(this.tone){const t=this.tone;this.tone=null;t.chain.output.gain.cancelScheduledValues(this.ctx.currentTime);t.chain.output.gain.setValueAtTime(0,this.ctx.currentTime);t.source.onended=null;try{t.source.stop()}catch{}t.source.disconnect();t.chain.disconnect();this.restUntil=performance.now()+2000}this.cursor=this.bounds?this.bounds.lo/this.sampleRate:0;this.reason=reason;
  }
  invalidateFit(reason="Fit changed · muted"){this.stop(reason);this.revision=-1;this.fitIdentity=null;this.pair=null;this.comparisonBank=null;this.pairIdentities=null;this.bypass=false;this.condition="B"}
@@ -273,6 +275,13 @@ export class CandidatePlayer{
   this.authorized();requireThat(this.ownerMode&&this.checked&&this.fitIdentity&&!this.tone,"Current owner fit required");
   await this.live(on?[]:this.bank,1,()=>{this.comparisonBank=null;this.pair=null;this.pairIdentities=null;this.bypass=on;this.condition=on?"A":"B"});
  }
+ setSweepVolume(v:number){
+  requireThat(Number.isFinite(v)&&v>=0&&v<=OWNER_VOLUME_MAX,"Invalid sweep volume");
+  this.sweepVolume=v;
+  const now=this.ctx.currentTime;
+  if(this.tone){const p=this.tone.chain.output.gain;holdGain(p,now);p.linearRampToValueAtTime(v,now+.02)}
+  if(this.manualTone){const p=this.manualTone.chain.output.gain;holdGain(p,now);p.linearRampToValueAtTime(v*.02,now+.02)}
+ }
  private async testSignal(pcm:Float32Array,neutral:boolean,sweep:{lo:number;hi:number;seconds:number;reverse:boolean}|null=null,offset=0){
   this.authorized();requireThat(this.ownerMode&&!this.closed&&!this.tone&&performance.now()>=this.restUntil&&!document.hidden,"Wait at least two seconds between tone bursts");
   requireThat(neutral||(!this.bypass&&this.checked&&this.fitIdentity&&!this.fitIdentity.startsWith("neutral:")),"Current checked tuned EQ required; explicit neutral mode available");
@@ -283,16 +292,46 @@ export class CandidatePlayer{
   buffer.copyToChannel(pcm,0);const source=this.ctx.createBufferSource(),chain=createNativeChain(this.ctx,plan.bank,plan.gain);
   source.buffer=buffer;source.connect(chain.input);chain.output.connect(this.ctx.destination);
   const now=this.ctx.currentTime,t={source,chain,start:now,duration:buffer.duration,offset,sweep};this.tone=t;
-  chain.output.gain.setValueAtTime(0,now);chain.output.gain.linearRampToValueAtTime(Math.min(this.volume,OWNER_VOLUME_MAX),now+.02);
+  chain.output.gain.setValueAtTime(0,now);chain.output.gain.linearRampToValueAtTime(Math.min(this.sweepVolume,OWNER_VOLUME_MAX),now+.02);
   source.onended=()=>{if(this.tone===t){this.tone=null;chain.output.gain.value=0;source.disconnect();chain.disconnect();this.restUntil=performance.now()+2000;this.reason="Tone ended · rest"}};
   try{source.start(now);this.reason=neutral?"Neutral diagnostic signal":"Residual signal through tuned EQ";return checked}catch(err){this.stop("Tone start failed");throw err}
  }
  async playTone(kind:"step"|"warble"|"sweep",fc:number,neutral=false){
   return this.testSignal(stimulus(kind,fc,this.sampleRate,.75,.02).pcm,neutral);
  }
- async playSweep(lo:number,hi:number,reverse:boolean,neutral=false,offset=0){
-  const seconds=6,pcm=logSweep(lo,hi,this.sampleRate,seconds,reverse,offset);
+ async playSweep(lo:number,hi:number,reverse:boolean,neutral=false,offset=0,octPerSec=.5,fixedSeconds?:number){
+  const seconds=fixedSeconds??sweepDuration(lo,hi,octPerSec),pcm=logSweep(lo,hi,this.sampleRate,seconds,reverse,offset,.02);
   this.pausedSweep=null;return this.testSignal(pcm,neutral,{lo,hi,seconds,reverse},offset);
+ }
+ async setManualTone(fc:number,neutral=false){
+  this.authorized();
+  requireThat(this.ownerMode&&!this.closed&&!document.hidden&&Number.isFinite(fc)&&fc>=200&&fc<=8000,"Invalid manual tone");
+  if(this.manualTone&&this.manualTone.neutral===neutral){
+   const now=this.ctx.currentTime;
+   this.manualTone.freq=fc;
+   this.manualTone.osc.frequency.setTargetAtTime(fc,now,.01);
+   return;
+  }
+  requireThat(neutral||(!this.bypass&&this.checked&&this.fitIdentity&&!this.fitIdentity.startsWith("neutral:")),"Current checked tuned EQ required; explicit neutral mode available");
+  this.stopManualTone();
+  const bank=neutral?[]:this.bank.slice();const g=this.generation,epoch=this.contextEpoch;
+  await this.ctx.resume();await verifyOwnerBank(this.ctx,bank);
+  if(g!==this.generation||epoch!==this.contextEpoch||this.closed||document.hidden)return;
+  const plan=candidateGain(bank,this.sampleRate);
+  const osc=this.ctx.createOscillator(),chain=createNativeChain(this.ctx,plan.bank,plan.gain);
+  osc.type="sine";osc.frequency.setValueAtTime(fc,this.ctx.currentTime);
+  osc.connect(chain.input);chain.output.connect(this.ctx.destination);
+  const now=this.ctx.currentTime;
+  chain.output.gain.setValueAtTime(0,now);
+  chain.output.gain.linearRampToValueAtTime(Math.min(this.sweepVolume,OWNER_VOLUME_MAX)*.02,now+.02);
+  osc.start(now);
+  this.manualTone={osc,chain,neutral,freq:fc};
+ }
+ stopManualTone(){
+  const m=this.manualTone;if(!m)return;this.manualTone=null;
+  const now=this.ctx.currentTime;
+  try{m.chain.output.gain.cancelScheduledValues(now);m.chain.output.gain.setValueAtTime(0,now);m.osc.stop(now+.01)}catch{}
+  try{m.osc.disconnect();m.chain.disconnect()}catch{}
  }
  get sweepStatus(){
   const t=this.tone;if(!t?.sweep)return null;
@@ -300,7 +339,7 @@ export class CandidatePlayer{
   return {frequency:sweepFrequency(t.sweep.lo,t.sweep.hi,t.sweep.seconds,t.sweep.reverse,elapsed),elapsed,...t.sweep};
  }
  pauseSweep(neutral:boolean){const s=this.sweepStatus;if(!s)return;this.stop("Sweep paused · rest");this.pausedSweep={lo:s.lo,hi:s.hi,seconds:s.seconds,reverse:s.reverse,offset:s.elapsed,neutral}}
- async resumeSweep(){const s=this.pausedSweep;requireThat(s&&s.offset<s.seconds-.05,"No resumable sweep");await this.playSweep(s.lo,s.hi,s.reverse,s.neutral,s.offset)}
+ async resumeSweep(){const s=this.pausedSweep;requireThat(s&&s.offset<s.seconds-.05,"No resumable sweep");await this.playSweep(s.lo,s.hi,s.reverse,s.neutral,s.offset,.5,s.seconds)}
  get sweepPaused(){return !!this.pausedSweep}
  async prepareComparison(){
   requireThat(this.track&&this.bounds&&!this.active&&!this.busy,"Pause and select a loop first");
