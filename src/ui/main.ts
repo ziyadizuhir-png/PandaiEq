@@ -13,7 +13,7 @@ import {readOwnerFeedback,saveOwnerFeedback} from "../domain/owner-feedback.ts";
 import type {OwnerFeedback,FeedbackFeature} from "../domain/owner-feedback.ts";
 import {assertPlaybackAllowed} from "../audio/native.ts";
 import {CandidatePlayer} from "../audio/player.ts";
-import {makeCalibration,estimateShape,validateBracket,equalBinding,refineGain} from "../domain/calibration.ts";
+import {makeCalibration,estimateShape,validateBracket,equalBinding,refineGain,pairMarkers} from "../domain/calibration.ts";
 import type {CalibrationRecord,CalibrationBinding,Bracket} from "../domain/calibration.ts";
 import {stimulus} from "../audio/stimulus.ts";
 import type {Suggestion,Control} from "../dsp/smart-listening.ts";
@@ -35,6 +35,7 @@ import {decodeLibrary as decodeLib,recoverLibrary as recoverLib} from "./library
 import type {Item,BodyRevision,QuarantinedRecord} from "./library.ts";
 import {renderCurveGraph} from "./graph.ts";
 import type {GraphMode} from "./graph.ts";
+import {formatSweepSource,formatLiveBracket} from "./sweep.ts";
 bindToastEvents();
 const registration="serviceWorker" in navigator?navigator.serviceWorker.register("./sw.js").catch(()=>null):Promise.resolve(null);
 const registry=await bootRegistry();
@@ -503,17 +504,38 @@ function renderCalibrations(){
  d.append(h,preview,makeButton("Delete draft",async()=>{await persist(items.map(v=>v===i?{...v,calibrations:v.calibrations?.filter(x=>x.id!==r.id),activeCalibrationId:v.activeCalibrationId===r.id?null:v.activeCalibrationId}:v),revisions);if(calSelected===r.id){calSelected=null;invalidate()}renderCalibrations()}));box.append(d)}
 }
 inp("prep").onchange=()=>($("enter-sweep") as HTMLButtonElement).disabled=!inp("prep").checked;
-click("enter-sweep",async()=>{if(!inp("prep").checked)return;const i=items.find(x=>x.id===current);if(i&&ownerEligible()&&i.measurement.seal==="unknown"){if(confirm("Status seal IEM ini masih 'unknown'. Tukar kepada 'ok' untuk persediaan kalibrasi?")){const m={...i.measurement,seal:"ok" as const,fit:i.measurement.fit||"Owner confirmed fit/seal at calibration preparation"};await persist(items.map(v=>v===i?{...v,measurement:m}:v),revisions)}}markers=[];selected=null;set("marker-count","0");calObs=[];const binding=calBinding();calSession=binding&&(ownerEligible()?result?.feasible:result?.triage)&&fitId?{binding,baseline:JSON.stringify([z,basis,fitFs,result.filters])}:null;go("sweep")});
+function renderSweepMeta(){
+ const neutral=val("signal-path")==="neutral";
+ set("sweep-eq-source",formatSweepSource(neutral,currentRealized,player?.sampleRate??fitFs));
+ set("sweep-bracket-preview",formatLiveBracket(markers,selected,fitFs));
+}
+let manualDragging=false;
+inp("signal-path").onchange=()=>{player?.stopManualTone();renderSweepMeta()};
+inp("sweep-volume").oninput=()=>{
+ const v=Number(val("sweep-volume"));
+ set("sweep-volume-val",Math.round(v*100)+"%");
+ try{player?.setSweepVolume(v)}catch{}
+};
+click("enter-sweep",async()=>{if(!inp("prep").checked)return;const i=items.find(x=>x.id===current);if(i&&ownerEligible()&&i.measurement.seal==="unknown"){if(confirm("Status seal IEM ini masih 'unknown'. Tukar kepada 'ok' untuk persediaan kalibrasi?")){const m={...i.measurement,seal:"ok" as const,fit:i.measurement.fit||"Owner confirmed fit/seal at calibration preparation"};await persist(items.map(v=>v===i?{...v,measurement:m}:v),revisions)}}markers=[];selected=null;set("marker-count","0");calObs=[];const binding=calBinding();calSession=binding&&(ownerEligible()?result?.feasible:result?.triage)&&fitId?{binding,baseline:JSON.stringify([z,basis,fitFs,result.filters])}:null;renderSweepMeta();go("sweep")});
 click("clear-cal-preview",async()=>{const i=items.find(x=>x.id===current);if(i?.activeCalibrationId)await persist(items.map(x=>x===i?{...x,activeCalibrationId:null}:x),revisions);calSelected=null;invalidate(!!player?.preparedIdentity&&player.snapshot.state==="playing");scheduleFit()});
 function setFreq(f:number){frequency=Math.round(Math.max(200,Math.min(8000,Number.isFinite(f)?f:frequency)));set("frequency",frequency.toLocaleString("en-US"));inp("freq-input").value=String(frequency);inp("freq-range").value=String(Math.round(1000*Math.log(frequency/200)/Math.log(40)));const x=300*Math.log(frequency/200)/Math.log(40);$("freq-line").setAttribute("d","M"+x+" 0V44")}
-function setMode(v:string){haltCursor();mode=v;for(const m of ["guided","manual"])$(m).setAttribute("aria-pressed",String(m===v));for(const id of ["reverse","forward","sweep-run"])($(id) as HTMLButtonElement).disabled=v==="manual"}
-click("guided",()=>setMode("guided"));click("manual",()=>setMode("manual"));inp("freq-range").oninput=()=>{haltCursor();setFreq(200*40**(Number(val("freq-range"))/1000))};inp("freq-input").onchange=()=>{haltCursor();setFreq(Number(val("freq-input")))};click("freq-minus",()=>{haltCursor();setFreq(frequency/2**(1/48))});click("freq-plus",()=>{haltCursor();setFreq(frequency*2**(1/48))});
+function setMode(v:string){haltCursor();player?.stopManualTone();mode=v;for(const m of ["guided","manual"])$(m).setAttribute("aria-pressed",String(m===v));for(const id of ["reverse","forward","sweep-run"])($(id) as HTMLButtonElement).disabled=v==="manual"}
+click("guided",()=>setMode("guided"));click("manual",()=>setMode("manual"));
+const endManualDrag=()=>{manualDragging=false;player?.stopManualTone()};
+inp("freq-range").addEventListener("pointerdown",()=>{if(mode==="manual"&&ownerEligible()&&inp("prep").checked){manualDragging=true;void calibrationPlayer(val("signal-path")==="neutral").then(p=>{if(manualDragging){p.setSweepVolume(Number(val("sweep-volume")));void p.setManualTone(frequency,val("signal-path")==="neutral")}}).catch(()=>{})}});
+inp("freq-range").addEventListener("pointerup",endManualDrag);
+inp("freq-range").addEventListener("pointercancel",endManualDrag);
+window.addEventListener("blur",endManualDrag);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)endManualDrag()});
+inp("freq-range").oninput=()=>{haltCursor();setFreq(200*40**(Number(val("freq-range"))/1000));if(manualDragging&&mode==="manual"&&player){void player.setManualTone(frequency,val("signal-path")==="neutral").catch(()=>{})}};
+inp("freq-input").onchange=()=>{haltCursor();setFreq(Number(val("freq-input")))};click("freq-minus",()=>{haltCursor();setFreq(frequency/2**(1/48))});click("freq-plus",()=>{haltCursor();setFreq(frequency*2**(1/48))});
 async function calibrationPlayer(neutral:boolean){
  const p=await ensurePlayer(false);
  if(!neutral){
   const f=currentRealized,r=result;if(!f||!r?.feasible||f.fs!==p.sampleRate){autoFitItem=current;startFit();throw Error("Fit actual sample rate first · try again after fit")}
   if(p.preparedIdentity!==f.identity)await p.setFittedState(r,f.fs,++playRevision,f.identity,()=>currentRealized===f&&ownerEligible());
  }
+ p.setSweepVolume(Number(val("sweep-volume")));
  return p
 }
 click("reverse",()=>{haltCursor();direction=-1});click("forward",()=>{haltCursor();direction=1});
@@ -522,14 +544,16 @@ click("sweep-run",()=>ownerAction(async()=>{
  const neutral=val("signal-path")==="neutral";
  if(player?.sweepStatus){const s=player.sweepStatus;setFreq(s.frequency);player.pauseSweep(neutral);clearInterval(timer);timer=0;set("sweep-run","Resume sweep");set("sweep-status","Paused · wait ≥2 s before resume");return}
  const p=await calibrationPlayer(neutral);
- if(p.sweepPaused)await p.resumeSweep();else await p.playSweep(Number(val("sweep-lo")),Number(val("sweep-hi")),direction<0,neutral);
+ renderSweepMeta();
+ const octPerSec=Number(val("sweep-speed"))||.5;
+ if(p.sweepPaused)await p.resumeSweep();else await p.playSweep(Number(val("sweep-lo")),Number(val("sweep-hi")),direction<0,neutral,0,octPerSec);
  set("sweep-run","Pause sweep");set("sweep-status",neutral?"Neutral diagnostic":"Current tuned EQ · audible experimental");
  const tick=()=>{const s=p.sweepStatus;if(!s){clearInterval(timer);timer=0;set("sweep-run","Start sweep");set("sweep-status","Sweep ended · rest ≥2 s");return}setFreq(s.frequency)};
  tick();timer=window.setInterval(tick,33)
 }));
-document.querySelectorAll<HTMLElement>("[data-mark]").forEach(b=>b.onclick=()=>{const active=player?.sweepStatus;if(active)setFreq(active.frequency);const m={id:crypto.randomUUID(),f:frequency,kind:b.dataset.mark!};markers.push(m);selected=m.id;set("marker-count",String(markers.length));set("sweep-status",m.kind+" @ "+frequency+" Hz · unconfirmed")});
-function renderMarkers(){const box=$("marker-list");box.replaceChildren();for(const m of markers){const d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=m.kind+" · "+m.f+" Hz"+(selected===m.id?" · selected":"");d.append(h,makeButton("Select",()=>{selected=m.id;renderMarkers()}),makeButton("Revisit",()=>{selected=m.id;setFreq(m.f);go("sweep")}),makeButton("Remove",()=>{markers=markers.filter(x=>x!==m);if(selected===m.id)selected=null;set("marker-count",String(markers.length));renderMarkers()}));box.append(d)}($("refine") as HTMLButtonElement).disabled=!markers.some(m=>m.id===selected&&(m.kind==="Peak"||m.kind==="Dip"||m.kind==="Peak center"))}
-click("refine",()=>{const m=markers.find(x=>x.id===selected);if(!m)return;calObs=[];calKind=m.kind==="Dip"?"Dip":"Peak";inp("center").value=String(m.f);const lo=markers.filter(x=>x.kind==="Peak start"&&x.f<m.f).at(-1),hi=markers.filter(x=>x.kind==="Peak end"&&x.f>m.f).at(-1);inp("lower").value=lo?String(lo.f):"";inp("upper").value=hi?String(hi.f):"";inp("cut").value=m.kind==="Dip"?"0":"-0.5";inp("cut").disabled=m.kind==="Dip";set("cut-value",val("cut")+" dB");go("refinement")});
+document.querySelectorAll<HTMLElement>("[data-mark]").forEach(b=>b.onclick=()=>{const active=player?.sweepStatus;if(active)setFreq(active.frequency);const m={id:crypto.randomUUID(),f:frequency,kind:b.dataset.mark!};markers.push(m);selected=m.id;set("marker-count",String(markers.length));set("sweep-status",m.kind+" @ "+frequency+" Hz · unconfirmed");renderSweepMeta()});
+function renderMarkers(){const box=$("marker-list");box.replaceChildren();for(const m of markers){const d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=m.kind+" · "+m.f+" Hz"+(selected===m.id?" · selected":"");d.append(h,makeButton("Select",()=>{selected=m.id;renderMarkers()}),makeButton("Revisit",()=>{selected=m.id;setFreq(m.f);renderSweepMeta();go("sweep")}),makeButton("Remove",()=>{markers=markers.filter(x=>x!==m);if(selected===m.id)selected=null;set("marker-count",String(markers.length));renderSweepMeta();renderMarkers()}));box.append(d)}($("refine") as HTMLButtonElement).disabled=!markers.some(m=>m.id===selected&&(m.kind==="Peak"||m.kind==="Dip"||m.kind==="Peak center"))}
+click("refine",()=>{const m=markers.find(x=>x.id===selected);if(!m)return;calObs=[];calKind=m.kind==="Dip"?"Dip":"Peak";inp("center").value=String(m.f);const {lo,hi}=pairMarkers(markers,m);inp("lower").value=lo?String(lo.f):"";inp("upper").value=hi?String(hi.f):"";inp("cut").value=m.kind==="Dip"?"0":"-0.5";inp("cut").disabled=m.kind==="Dip";set("cut-value",val("cut")+" dB");smartEstimate();go("refinement")});
 function smartEstimate(){
  try{const o={lo:Number(val("lower")),center:Number(val("center")),hi:Number(val("upper")),cut:calKind==="Dip"?0:Number(val("cut")),reseated:false},e=estimateShape([o],calKind,fitFs);set("smart-q",e.shape?.kind==="PK"?"Smart Q ≈ "+e.shape.q.toFixed(1)+" · shoulder mismatch "+(e.shoulderErrorOct??0).toFixed(2)+" oct · recheck after reseating":"No cut proposed")}catch{set("smart-q","Mark lower, center and upper frequencies first")}
 }

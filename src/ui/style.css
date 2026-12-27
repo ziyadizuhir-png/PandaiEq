@@ -79,5 +79,11 @@ nav{grid-template-columns:repeat(4,1fr)}
 .control,.control.master{min-height:46px}
 #toast{top:auto;bottom:calc(126px + env(safe-area-inset-bottom))}
 #cal-preview-status:empty{display:none}
+.sweep-source{font-size:12px;font-weight:650;padding:8px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--ink)}
+.sweep-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sweep-vol-card{gap:4px;padding:10px 12px}
+.sweep-vol-card p{margin:0}
+#sweep-bracket-preview{text-align:right;font-family:ui-monospace,monospace}
+@media(max-width:360px){.sweep-grid{grid-template-columns:1fr}}
 
 

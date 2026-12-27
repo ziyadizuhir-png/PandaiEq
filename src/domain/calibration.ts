@@ -2,10 +2,18 @@
 // status can be constructed by this module, including from imported JSON.
 import {requireThat,response} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
+import {supportedRates} from "../audio/native.ts";
 export type Bracket={lo:number;center:number;hi:number;cut:number;reseated:boolean};
+export type SweepMarker={id:string;f:number;kind:string};
 export type CalibrationBinding={iemId:string;measurementHash:string;environmentHash:string;referenceId:string;referenceHash:string;fit:string;seal:string;fs:number};
 export type CalibrationRecord={schema:1;id:string;at:string;binding:CalibrationBinding;baseline:string;kind:"Peak"|"Dip";observations:Bracket[];shape:Filter|null;confidence:"unknown"|"inconsistent"|"simulated-consistent";musicValidated:false;enabled:false;status:"silent-draft";shoulderErrorOct:number|null};
-const validFs=(fs:number)=>[44100,48000,96000].includes(fs);
+const validFs=(fs:number)=>(supportedRates as readonly number[]).includes(fs);
+export function pairMarkers<T extends SweepMarker>(markers:readonly T[],center:T){
+ const byLogDist=(a:T,b:T)=>Math.abs(Math.log2(a.f/center.f))-Math.abs(Math.log2(b.f/center.f));
+ const lo=markers.filter(x=>x.kind==="Peak start"&&x.f<center.f).sort(byLogDist)[0]??null;
+ const hi=markers.filter(x=>x.kind==="Peak end"&&x.f>center.f).sort(byLogDist)[0]??null;
+ return {lo,hi};
+}
 export function validateBracket(b:Bracket){
  requireThat(b&&[b.lo,b.center,b.hi,b.cut].every(Number.isFinite)&&200<=b.lo&&b.lo<b.center&&b.center<b.hi&&b.hi<=8000&&b.cut>=-3&&b.cut<=0&&Number.isInteger(b.cut*2)&&typeof b.reseated==="boolean","Invalid bracket/cut");
 }
