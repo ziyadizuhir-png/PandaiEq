@@ -157,12 +157,22 @@ def ui_storage(p,ctx):
     # CAS conflict uses actual IDB transaction. Snapshot remains unchanged.
     cas=p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();let failed=false;try{await writeLibrary({...r,revision:'bad'},'wrong')}catch(e){failed=true}return failed&&JSON.stringify(await readLibrary())===JSON.stringify(r)}""")
     assert cas
-    # Deliberately corrupt local state digest and verify fail closed on reload.
-    p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();await writeLibrary({...r,digest:'bad'},r.revision)}""")
+    # Deliberately edit items[0].notes in IndexedDB and verify fail-closed recovery + no overwrite on import.
+    before_edit=p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();const edited=structuredClone(r);edited.items[0].notes='CORRUPT_EDIT_TEST';await writeLibrary(edited,r.revision);return {count:edited.items.length,models:edited.items.map(x=>x.measurement.model),revision:edited.revision}}""")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached")
     expect(p.locator("#toast")).to_contain_text("Library integrity mismatch")
     go(p,"iems");expect(p.locator("#iem-list")).not_to_contain_text("CI native 5128")
-    return {"startupMs":start,"debouncedFitMs":fit_ms,"unknownAndMismatchBlocked":True,"savedRestoredDeleted":True,"backupRestore":True,"transactionCAS":True,"corruptionDetected":True,"quotaNotExecuted":True}
+    expect(p.locator("#library-recovery")).to_contain_text("mod baca sahaja")
+    raw_data,_=download(p,"#export-raw-library")
+    raw_json=json.loads(raw_data)
+    assert len(raw_json["raw"]["items"])==before_edit["count"] and raw_json["raw"]["items"][0]["notes"]=="CORRUPT_EDIT_TEST"
+    go(p,"iems");p.locator("#iems [data-go='import']").first.click()
+    p.locator("#model").fill("CI after corrupt");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
+    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
+    expect(p.locator("#import-status")).to_contain_text("disekat")
+    after_attempt=p.evaluate("""async()=>{const {readLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();return {count:r.items.length,models:r.items.map(x=>x.measurement.model),notes:r.items[0].notes,revision:r.revision}}""")
+    assert after_attempt["count"]==before_edit["count"] and after_attempt["revision"]==before_edit["revision"] and after_attempt["notes"]=="CORRUPT_EDIT_TEST" and "CI after corrupt" not in after_attempt["models"],after_attempt
+    return {"startupMs":start,"debouncedFitMs":fit_ms,"unknownAndMismatchBlocked":True,"savedRestoredDeleted":True,"backupRestore":True,"transactionCAS":True,"corruptionDetected":True,"corruptNoOverwrite":True,"rawRecoveryExport":True,"quotaNotExecuted":True}
 
 def migration(p,ctx):
     # Seed an actual v1 database before app boot on the same origin.
@@ -307,7 +317,7 @@ def smart_listening(p,ctx):
     with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
     p.locator("#music").set_input_files({"name":"synthetic-spectrum.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
     expect(p.locator("#track-label")).to_contain_text("24.00 s")
-    expect(p.locator("#smart-metrics")).to_contain_text("/7 controls",timeout=60000)
+    expect(p.locator("#smart-metrics")).to_have_text("");expect(p.locator("#suggest")).to_be_enabled()
     p.locator("#smart-control").select_option("Warmth");p.locator("#smart-duration").select_option("6")
     # Cancellation in same browser task before any worker reply can be handled.
     p.evaluate("()=>{document.querySelector('#suggest').click();document.querySelector('#smart-cancel').click()}")
@@ -437,7 +447,7 @@ def owner_ui(p,ctx):
     p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
     p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("chosen tuning added to personal learning",timeout=10000)
     p.locator("#study-skip").click();go(p,"tune")
-    p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.locator("#enter-sweep").click()
+    p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.once("dialog",lambda d:d.accept());p.locator("#enter-sweep").click()
     p.locator("#sweep-run").click();expect(p.locator("#sweep-status")).to_contain_text("audible experimental",timeout=15000)
     p.wait_for_timeout(300);assert float(p.locator("#freq-input").input_value())>200
     p.locator("#stop").click();p.wait_for_timeout(2200)

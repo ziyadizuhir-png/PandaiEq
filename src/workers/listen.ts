@@ -1,5 +1,5 @@
 import {analyze,rank} from "../dsp/smart-listening.ts";
-import type {Analysis} from "../dsp/smart-listening.ts";
+import type {Analysis,Control} from "../dsp/smart-listening.ts";
 import {compose,ranges,sevenRanges,isSeven,trainingGrid,validationGrid} from "../domain/target.ts";
 import {fit} from "../dsp/optimizer.ts";
 let cache:Analysis|null=null;
@@ -20,7 +20,7 @@ self.onmessage=(e:MessageEvent)=>{
    if(!r.feasible)throw Error("Alternate fit exceeds numerical triage; choose a manual loop");
    alt=r.filters;
   }
-  const result=rank(cache,control,bankA,alt,duration,bracket);
+  const result=rank(cache,control as Control,bankA,alt,duration,bracket);
   return {result,delta};
   };
   if(e.data.all){

@@ -35,5 +35,5 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise
 const urls=new Set(files.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const url=e.request.url;
 if(urls.has(url))e.respondWith(caches.open(version).then(c=>c.match(url)).then(r=>r||fetch(e.request)));
-else if(e.request.mode==='navigate'&&url===self.registration.scope)e.respondWith(caches.open(version).then(c=>c.match(new URL('index.html',self.registration.scope).href)).then(r=>r||fetch(e.request)));
+else if(e.request.mode==='navigate'&&url.split('#')[0]===self.registration.scope)e.respondWith(caches.open(version).then(c=>c.match(new URL('index.html',self.registration.scope).href)).then(r=>r||fetch(e.request)));
 });`);

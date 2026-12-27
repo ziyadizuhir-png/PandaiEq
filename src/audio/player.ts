@@ -14,6 +14,14 @@ type Condition="A"|"B";
 type Chain=ReturnType<typeof createNativeChain>;
 type Active={source:AudioBufferSourceNode;chain:Chain;start:number;offset:number};
 const FADE=.02;
+function holdGain(p:AudioParam,now:number){
+ if(typeof p.cancelAndHoldAtTime==="function")p.cancelAndHoldAtTime(now);
+ else{p.cancelScheduledValues(now);p.setValueAtTime(p.value,now)}
+}
+function hasSilentSink(ctx:AudioContext){
+ const s=(ctx as AudioContext & {sinkId?:unknown}).sinkId;
+ return typeof s==="object"&&s!==null&&(s as {type?:unknown}).type==="none";
+}
 export class CandidatePlayer{
  private ctx:AudioContext;
  private track:AudioBuffer|null=null;
@@ -67,7 +75,8 @@ export class CandidatePlayer{
  static owner(session:OwnerSession){
   requireThat(verifyAudioGate().enabled,"Audio unavailable");assertOwnerSession(session);
   requireThat(!document.hidden,"Foreground required");
-  const ctx=new AudioContext();
+  let ctx:AudioContext;
+  try{ctx=new AudioContext({sampleRate:48000})}catch{ctx=new AudioContext()}
   try{return new CandidatePlayer(ctx,false,session)}
   catch(e){void ctx.close();throw e}
  }
@@ -75,7 +84,7 @@ export class CandidatePlayer{
  static async ownerSilentValidation(session:OwnerSession,fs:number){
   assertOwnerSession(session);
   const ctx=new AudioContext({sampleRate:fs,sinkId:{type:"none"}} as AudioContextOptions);
-  try{requireThat(typeof ctx.sinkId==="object"&&ctx.sinkId.type==="none"&&ctx.sampleRate===fs,"Silent validation sink unavailable");return new CandidatePlayer(ctx,true,session)}
+  try{requireThat(hasSilentSink(ctx)&&ctx.sampleRate===fs,"Silent validation sink unavailable");return new CandidatePlayer(ctx,true,session)}
   catch(e){await ctx.close();throw e}
  }
  async arm(){
@@ -91,7 +100,7 @@ export class CandidatePlayer{
   requireThat(supportedRates.some(x=>x===fs),"Unsupported sample rate");
   const ctx=new AudioContext({sampleRate:fs,sinkId:{type:"none"}} as AudioContextOptions);
   try{
-   requireThat(typeof ctx.sinkId==="object"&&ctx.sinkId.type==="none","Silent audio sink not established");
+   requireThat(hasSilentSink(ctx),"Silent audio sink not established");
    requireThat(ctx.sampleRate===fs,"Actual sample rate mismatch");
    return new CandidatePlayer(ctx,true);
   }catch(e){await ctx.close();throw e}
@@ -135,7 +144,7 @@ export class CandidatePlayer{
  }
  private startAt(offset:number){
   requireThat(!this.closed&&this.ctx.state==="running"&&this.track,"Cannot start");
-  if(this.silent)requireThat(typeof this.ctx.sinkId==="object"&&this.ctx.sinkId.type==="none","Silent sink lost");
+  if(this.silent)requireThat(hasSilentSink(this.ctx),"Silent sink lost");
   if(this.ownerMode){this.authorized();requireThat(this.checked&&this.fitIdentity&&!document.hidden&&!this.tone,"No current checked owner fit");if(this.condition==="A")requireThat(this.pair||this.bypass,"Comparison requires checked pair or explicit bypass")}
   const source=this.ctx.createBufferSource(),plan=candidateGain(this.condition==="A"?(this.comparisonBank??[]):this.bank,this.sampleRate);
   const chain=createNativeChain(this.ctx,plan.bank,plan.gain);
@@ -166,7 +175,7 @@ export class CandidatePlayer{
   try{
    if(this.active){
     const p=this.active.chain.output.gain,now=this.ctx.currentTime;
-    p.cancelAndHoldAtTime(now);p.linearRampToValueAtTime(0,now+FADE);
+    holdGain(p,now);p.linearRampToValueAtTime(0,now+FADE);
     // Wait for the actual audio clock, not merely elapsed wall time.
     const deadline=performance.now()+1000;
     while(this.ctx.currentTime<now+FADE&&g===this.generation&&this.ctx.state==="running"&&performance.now()<deadline)await new Promise(r=>setTimeout(r,5));
@@ -327,7 +336,7 @@ export class CandidatePlayer{
  setVolume(v:number){
   requireThat(Number.isFinite(v)&&v>=0&&v<=(this.ownerMode?OWNER_VOLUME_MAX:1)&&!this.busy&&!this.tone&&!this.closed,"Invalid volume or transition");
   this.volume=v;
-  if(this.active&&!this.pendingChain){const p=this.active.chain.output.gain,now=this.ctx.currentTime;p.cancelAndHoldAtTime(now);p.linearRampToValueAtTime(v*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE)}
+  if(this.active&&!this.pendingChain){const p=this.active.chain.output.gain,now=this.ctx.currentTime;holdGain(p,now);p.linearRampToValueAtTime(v*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE)}
  }
  async close(){
   if(this.closed)return;

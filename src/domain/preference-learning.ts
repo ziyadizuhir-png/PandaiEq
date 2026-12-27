@@ -13,7 +13,7 @@ const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
 export type Observation=Readonly<{schema:1;id:string;at:string;profileRevision:string|null;basisVersion:"pilot-v1"|"tune-seven-v1";anchor:Anchor;deviceGroup:string;unitId:string;measurementHash:string;controls:Controls;derived:number[];fitIdentity:string;bankHash:string;calibrationBinding:string|null;excerptHash:string|null;consent:boolean;comparison:null|{trialId:string;vote:"A"|"B"|"tie"|"skip";repeat:boolean};confidence:"unknown"|"low"|"medium"|"high";repeatability:"unknown"|"consistent"|"inconsistent";uncertainty:"unknown";qualified:false;digest:string}>;
 export async function draftObservation(ref:Reference,z:Controls,fit:RealizedFit,details:{profileRevision:string|null;deviceGroup:string;unitId:string;excerptHash:string|null;consent:boolean;comparison?:NonNullable<Observation["comparison"]>;confidence?:"low"|"medium"|"high"}):Promise<Observation>{
  const basis=fit.basisVersion===sevenBasis.version?sevenBasis:pilot;validateControls(z,basis);
- requireThat(fit.basisVersion===basis.version&&fit.triage&&fit.feasible&&fit.calibrationBinding===null&&fit.anchor.referenceId===ref.id&&fit.anchor.referenceHash===ref.curve.hash,"Only compatible uncalibrated pilot fit");
+ requireThat(fit.basisVersion===basis.version&&fit.feasible&&fit.calibrationBinding===null&&fit.anchor.referenceId===ref.id&&fit.anchor.referenceHash===ref.curve.hash,"Only compatible uncalibrated pilot fit");
  requireThat(details.consent===true&&details.unitId===fit.iemId&&details.deviceGroup.trim()&&(!details.comparison||(["A","B"].includes(details.comparison.vote)&&typeof details.comparison.trialId==="string"&&typeof details.comparison.repeat==="boolean"&&!!details.confidence&&hash(details.excerptHash))),"Invalid observation details");
  const v={schema:1 as const,id:crypto.randomUUID(),at:new Date().toISOString(),...details,basisVersion:basis.version as "pilot-v1"|"tune-seven-v1",anchor:fit.anchor,measurementHash:fit.measurementHash,controls:[...z] as unknown as Controls,derived:preference(ref,z,basis,targetGrid),fitIdentity:fit.identity,bankHash:fit.bankHash,calibrationBinding:null,comparison:details.comparison??null,confidence:details.confidence??"unknown" as const,repeatability:"unknown" as const,uncertainty:"unknown" as const,qualified:false as const};
  return freeze({...v,digest:await sha(JSON.stringify(v))});
@@ -67,7 +67,7 @@ export function estimatePersonalPreference(ref:Reference,anchor:Anchor,observati
   const group=o.deviceGroup.trim().toLocaleLowerCase();
   requireThat(group&&(!units.has(o.unitId)||units.get(o.unitId)===group),"One device group per IEM");
   units.set(o.unitId,group);
-  const key=o.unitId+":"+o.fitIdentity;if(seen.has(key))continue;seen.add(key);
+  const key=o.unitId+":"+o.basisVersion+":"+o.controls.map(v=>Object.is(v,-0)?0:v).join(",");if(seen.has(key))continue;seen.add(key);
   const list=groups.get(group)??[];list.push(o);groups.set(group,list)
  }
  if(!groups.size)return freeze({status:"insufficient" as const,candidate:null,groups:0,count:0,autoApply:false as const});

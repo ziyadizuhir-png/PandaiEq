@@ -108,7 +108,7 @@ export async function restoreProfile(raw:string,registry:readonly Reference[]):P
  requireThat(Object.keys(v.basis).length===2&&v.basis.shapes.every((k:Filter)=>Object.keys(k).length===4),"Unexpected basis fields");
  validateControls(v.controls,v.basis);
  requireThat(await sha(renderText(targetGrid,target(r,v.controls,v.basis)))===v.targetHash,"Target hash mismatch");
- return freeze(v);
+ return freeze(v) as Profile;
 }
 export async function inspectTextTarget(text:string){return {curve:await parseFR(text),eligible:false,reason:"Plain text has no reference provenance; graph only"}}
 export const trainingGrid=()=>logGrid(241),validationGrid=()=>logGrid(8193);
