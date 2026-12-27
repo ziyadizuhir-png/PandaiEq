@@ -26,7 +26,7 @@ Explicit owner-authorized and controlled output validation first. Then deliberat
 - On Android Chrome, use a trusted private HTTPS host serving the complete local build; if browser offers Install app/Add to Home screen, install and reopen, then compare storage/origin and offline reload. Actual device installation not yet tested. Do not expose local personal file paths or share measurements.
 
 ## Master Phase 6C.2–10 owner checkpoint (supersedes earlier next-phase notes)
-In the latest successful PR #7 Actions run, download `pandai-mvp-shell` (7-day retention). No TXT references in artifact; manifest and README are included. Extract to a private folder. `build-info.json` identifies CI commit. Do not share user FR/music or reference files on public hosting.
+In [verified run 52047416357](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52047416357), tested code a78b5bfb905a927ebaf227427b9e4e637f5d1b64, download [pandai-mvp-shell](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52047416357/artifacts/17951346121) (7-day retention, 69,662 bytes). No TXT references in artifact; manifest and README are included. Extract to a private folder. `build-info.json` identifies CI commit. Do not share user FR/music or reference files on public hosting.
 On Android Termux, one-time setup: `pkg install python unzip`; `termux-setup-storage` (grant storage if using Downloads). Extract shell to a private directory (not shared publicly). From that directory with owner-held *original* authorized reference files:
 
 ```sh
