@@ -294,6 +294,7 @@ def calibration_workflow(p,ctx):
     return {"savedRestored":True,"pairedPreviewOnly":True,"noAutomaticTone":True,"subjectiveValidation":False}
 
 def smart_listening(p,ctx):
+    p.add_init_script("""(() => {const Native=window.AudioContext;window.AudioContext=class extends Native {constructor(opts={}){super({...opts,sinkId:{type:"none"}});if(this.sinkId?.type!=="none")throw Error("No silent sink")}}})()""")
     load(p);import_iem(p,"Synthetic segment test","5128");p.locator("#fit").click();fit_wait(p)
     p.locator("#dock [data-go=listen]").click()
     fs=48000;t=np.arange(fs*24)/fs
@@ -316,6 +317,9 @@ def smart_listening(p,ctx):
     # Suggested loop never applied until explicitly accepted.
     expect(p.locator("#loop-start")).to_have_value("0")
     p.locator("#accept-loop").click();locked=p.locator("#loop-status").inner_text()
+    p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ",timeout=45000)
+    expect(p.locator("#loop-mode-label")).to_contain_text("Smart Loop · excerpt active")
+    p.locator("#dock-stop").click()
     expect(p.locator("#loop-start")).to_be_disabled();expect(p.locator("#accept-loop")).to_be_disabled()
     p.locator("#suggest").click();expect(p.locator("#smart-copy")).to_contain_text("current loop locked",timeout=35000)
     assert p.locator("#loop-status").inner_text()==locked
@@ -336,7 +340,12 @@ def master_workflow(p,ctx):
     expect(p.locator("#realized-status")).to_contain_text("Realized delta")
     go(p,"sound");p.locator("#device-group").fill("CI synthetic model");p.locator("#observe-consent").check();p.locator("#observe").click()
     expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
-    expect(p.locator("#learning-status")).to_contain_text("0 qualified")
+    expect(p.locator("#learning-status")).to_contain_text("0 scientifically qualified")
+    expect(p.locator("#learning-status")).to_contain_text("1 contributing IEM groups")
+    expect(p.locator("#learn-accept")).to_be_enabled()
+    p.locator("#learn-reject").click();expect(p.locator("#learn-accept")).to_be_disabled()
+    p.locator("#learn-rebuild").click();p.locator("#learn-accept").click()
+    expect(p.locator("#revisions")).to_contain_text("Learned candidate")
     p.locator("#sound [data-go=research]").click()
     p.locator("#body-slider").evaluate("(e)=>{e.value='1.5';e.dispatchEvent(new Event('input',{bubbles:true}))}")
     p.locator("#body-fit").click();expect(p.locator("#body-status")).to_contain_text("not applied",timeout=35000)
@@ -362,7 +371,7 @@ def master_workflow(p,ctx):
     expect(p.locator("#learning-status")).to_contain_text("0 draft observations")
     p.locator("#learn-undo").click();expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
     p.locator("#sound [data-go=research]").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
-    return {"synthetic":True,"quantizedDelta":True,"isolatedBody":True,"blindRequiresActualRate":True,"votesLockedUntilAudition":True,"draftPersistenceUndo":True}
+    return {"synthetic":True,"quantizedDelta":True,"isolatedBody":True,"blindRequiresActualRate":True,"votesLockedUntilAudition":True,"draftPersistenceUndo":True,"personalCandidateAccepted":True}
 
 def lifecycle(p,ctx):
     load(p)
@@ -424,7 +433,7 @@ def owner_ui(p,ctx):
     p.locator("#ab-a").click();expect(p.locator("#ab-a")).to_have_attribute("aria-pressed","true");p.locator("#ab-b").click()
     expect(p.locator("#prepare-blind")).to_be_enabled(timeout=10000);p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
     p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
-    p.locator("#vote-tie").click();expect(p.locator("#blind-state")).to_contain_text("Vote saved")
+    p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("chosen tuning added to personal learning",timeout=10000)
     p.locator("#study-skip").click();go(p,"tune")
     p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.locator("#enter-sweep").click()
     p.locator("#sweep-run").click();expect(p.locator("#sweep-status")).to_contain_text("audible experimental",timeout=15000)
@@ -455,6 +464,8 @@ def owner_ui(p,ctx):
     p.locator("#body-fit").click();expect(p.locator("#body-status")).to_contain_text("not applied",timeout=35000);p.locator("#body-audition").click()
     expect(p.locator("#body-status")).to_contain_text("Applied experimental Mid Body",timeout=45000);p.locator("#body-six").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ",timeout=45000)
     p.locator("#dock-stop").click();go(p,"sound");answer(p,"CI manual");p.locator("#revision").click();expect(p.locator("#revisions")).to_contain_text("CI manual")
+    expect(p.locator("#learning-status")).to_contain_text("1 contributing IEM groups")
+    p.locator("#learn-accept").click();expect(p.locator("#revisions")).to_contain_text("Learned candidate")
     go(p,"iems");p.locator("#iems [data-go=import]").first.click();p.locator("#model").fill("CI destination experimental");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
     p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);go(p,"iems")
@@ -470,7 +481,7 @@ def owner_ui(p,ctx):
     p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
     expect(p.locator("#player-sub")).to_contain_text("muted")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()
-    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"continuousDrag":drag,"loopAB":True,"blindExperimentalVote":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"directNeutralWithoutFR":True,"noActivationRequired":True,"reloadMutedUntilImport":True,"physicalOutputValidated":False}
+    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"continuousDrag":drag,"loopAB":True,"blindExperimentalVote":True,"blindPersonalLearning":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"directNeutralWithoutFR":True,"noActivationRequired":True,"reloadMutedUntilImport":True,"physicalOutputValidated":False}
 
 def offline(p,ctx):
     load(p);import_iem(p,"CI offline","5128")

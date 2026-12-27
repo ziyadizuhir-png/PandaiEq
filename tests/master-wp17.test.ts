@@ -4,13 +4,13 @@ import {readFile} from "node:fs/promises";
 import {fit} from "../src/dsp/optimizer.ts";
 import {response,logGrid} from "../src/dsp/biquad.ts";
 import {loadRegistry} from "../src/domain/registry.ts";
-import {compose,initial,pilot,target,targetGrid,trainingGrid,validationGrid,makeProfile,restoreProfile} from "../src/domain/target.ts";
+import {compose,initial,pilot,sevenBasis,sevenInitial,target,targetGrid,trainingGrid,validationGrid,makeProfile,restoreProfile} from "../src/domain/target.ts";
 import {bodyCompose,bodyTarget,bodyProfile,restoreBody} from "../src/domain/experiment.ts";
 import {captureFit,compareRealized} from "../src/domain/realization.ts";
-import {draftObservation,restoreObservation,estimatePreference} from "../src/domain/preference-learning.ts";
+import {draftObservation,restoreObservation,estimatePreference,estimatePersonalPreference} from "../src/domain/preference-learning.ts";
 import {prepareTrial,finishTrial} from "../src/domain/blind.ts";
 import type {Filter} from "../src/dsp/biquad.ts";
-import type {Six} from "../src/domain/target.ts";
+import type {Six,Seven} from "../src/domain/target.ts";
 import type {QualifiedSample} from "../src/domain/preference-learning.ts";
 const refs=await loadRegistry(p=>readFile(p,"utf8")),r=refs[0];
 const rig={family:"5128",fixture:"synthetic",calibration:"test",representation:"raw",baselineHash:null,transformHistory:"raw"} as const;
@@ -44,7 +44,7 @@ test("observation and blind pair: stale/same fit, restore tampering and audible 
  const ctx={iemId:"test",measurementHash:r.curve.hash,anchor,basisVersion:pilot.version,calibrationBinding:null,fs:48000,requestId:"base"};
  async function get(z:Six,id:string){return captureFit({...ctx,requestId:id},fit(compose(r,m as any,z,pilot,review,trainingGrid()),compose(r,m as any,z,pilot,review,validationGrid()),o),compose(r,m as any,z,pilot,review,targetGrid))}
  const a=await get(initial,"a"),z=[-1,0,1.5,0,0,0] as const,b=await get(z,"b");
- const obs=await draftObservation(r,z,b,{profileRevision:null,deviceGroup:"model A",unitId:"u1",excerptHash:null,consent:true});assert(!obs.qualified);assert.deepEqual(await restoreObservation(obs,refs),obs);
+ const obs=await draftObservation(r,z,b,{profileRevision:null,deviceGroup:"model A",unitId:"test",excerptHash:null,consent:true});assert(!obs.qualified);assert.deepEqual(await restoreObservation(obs,refs),obs);
  await assert.rejects(restoreObservation({...obs,qualified:true},refs));await assert.rejects(restoreObservation({...obs,controls:initial},refs));
  const match={eligible:true,residual:.05,authorized:false as const};await assert.rejects(prepareTrial(a,a,"c".repeat(64),match));
  const t=await prepareTrial(a,b,"c".repeat(64),match,null,.2),repeat=await prepareTrial(a,b,"c".repeat(64),match,t.id,.8);assert.equal(t.ordered[0],repeat.ordered[1]);
@@ -90,4 +90,22 @@ test("Body=0 parity on both native references and nonidentity correction realiza
  const a=await get(initial),b=await get([-1,0,.5,0,0,0]),c=await get(initial,1.5);
  assert(a.bank.length>0&&b.bank.length<=10&&c.bank.length<=10);
  const d=compareRealized(a,b),e=compareExperimentalBody(a,c);assert(e.experimental&&!e.learningEligible);assert.throws(()=>compareRealized(a,c));console.log("Nonidentity comparison",JSON.stringify({deltaDb:d.centeredPeakDb,valid:d.valid,bodyDeltaDb:e.centeredPeakDb,bodyValid:e.valid}));
+});
+
+test("Seven-control personal learning: equal device weighting, isolation, deduplication, binding and restored candidate",async()=>{
+ const build=async(unitId:string,body:number,idx:number,domain=anchor)=>{
+  const z=[-1,0,0,body,0,0,0] as Seven,mm={...m,model:unitId};
+  const f=await captureFit({iemId:unitId,measurementHash:r.curve.hash,anchor:domain,basisVersion:sevenBasis.version,calibrationBinding:null,fs:48000,requestId:String(idx)},fit(compose(r,mm as any,z,sevenBasis,review,trainingGrid()),compose(r,mm as any,z,sevenBasis,review,validationGrid()),o),compose(r,mm as any,z,sevenBasis,review,targetGrid));
+  return draftObservation(r,z,f,{profileRevision:null,unitId,deviceGroup:unitId,excerptHash:null,consent:true})
+ };
+ const a=await build("A",3,1),b=await build("B",0,2),c=await build("C",1,3),other=await build("D",3,4,{...anchor,environmentHash:"b".repeat(64)});
+ const extra=await build("A",3,5),obs=[a,b,c,other,extra,a];
+ const bindings=[a,b,c,other].map(o=>({unitId:o.unitId,measurementHash:o.measurementHash,anchor:o.anchor}));
+ const v=estimatePersonalPreference(r,anchor,obs,bindings);
+ assert.equal(v.candidate?.[3],1);assert.equal(v.groups,3);assert.equal(v.count,4);assert.equal(v.autoApply,false);
+ assert.equal(estimatePersonalPreference(r,anchor,obs,[]).candidate,null);
+ assert.equal(estimatePersonalPreference(r,anchor,[other],bindings).candidate,null);
+ assert.deepEqual(await restoreObservation(a,refs),a);
+ assert.throws(()=>estimatePersonalPreference(r,anchor,[a,{...extra,deviceGroup:"different"}],bindings));
+ assert.equal((await makeProfile(r,v.candidate!,sevenBasis)).targetHash.length,64);
 });

@@ -1,3 +1,6 @@
+## Personal learning update
+Personal candidates now use seven-control observations within a matching native binding, equal device-group weighting, dispersion and holdout diagnostics; candidate acceptance is explicit. Blind A/B choices from two distinct checked fits may contribute, but ties/skips and calibrated or incompatible evidence do not. Scientific qualification and physical validation are unchanged. See current Actions for actual results.
+
 ## Audio availability clarification
 Normal audio and neutral playback are enabled. Actual runtime DSP checks remain mandatory; scientific preference qualification and physical/acoustic validation remain independent. No static production-locked flag controls ordinary Play. Historical results below describe their own checkpoints.
 

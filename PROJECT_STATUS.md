@@ -1,3 +1,9 @@
+# Preference Learning and main integration — 27 Dec 2026
+- Seven-control personal learning enabled: consented current-fit observations or eligible A/B choices, device-group median then equal-group median, native matching environment/reference only. Simple FR uses a single-IEM draft anchor; reviewed identical environment may contribute multiple models. No scientific qualification is inferred from audition. Candidate acceptance creates a separate My Sound revision, not an automatic change to current EQ. Legacy six evidence and independent research basis remain separate.
+- Bug fixes: unavailable candidate actions; six-only estimator; item-scoped FR rejected by observation capture; stale/duplicate fit evidence; selected Smart Loop before first Play not applied; stale six-control UI text. Tests cover isolated domains, duplicates, per-device weighting, seven-control values and candidate save/restore. Blind votes tie/skip do not contribute.
+- Local regression 41/41, app build/static, WP16 checks passed. Browser CI pending. Main becomes deployment source on merge. Physical/digital hardware, cross-device perceptual transfer and scientific qualification remain unverified.
+
+## Earlier status
 # Audio availability — 27 Dec 2026
 - Normal audio and neutral playback enabled. Legacy static production gate replaced by request availability, independent of scientific listening qualification; live output always checks actual rate, quantized bank, headroom and revision. No activation or repeat approval. Advanced diagnostics shows audio availability and checked-bank readiness rather than a misleading production-locked flag.
 - Scientific preference qualification, physical-output/acoustic certification, incompatible raw FR conversion and automatic pooling remain separate and are not enabled by this change. No change to volume limits, tone duration, or reference eligibility.

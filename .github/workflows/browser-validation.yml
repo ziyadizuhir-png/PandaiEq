@@ -1,7 +1,7 @@
 name: Browser validation (silent)
 on:
   push:
-    branches: [implementation/functional-mvp-cross-rig]
+    branches: [main, implementation/functional-mvp-cross-rig]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -86,7 +86,7 @@ jobs:
           retention-days: 7
 
   deploy-owner-shell:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/implementation/functional-mvp-cross-rig'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-24.04
     permissions:
@@ -111,7 +111,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - name: Deploy gated Owner Testing shell
+      - name: Deploy validated Pandai EQ shell
         id: deploy
         uses: actions/deploy-pages@v4
       - name: HTTPS smoke test
