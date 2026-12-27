@@ -17,6 +17,8 @@ export async function decodeFile(file:File){
  const c=new OfflineAudioContext(2,1,48000);
  const audio=await c.decodeAudioData(await file.arrayBuffer());
  requireThat(audio.duration<=300&&audio.numberOfChannels<=2,"Audio too long or unsupported channels");
+ let peak=0;for(let c=0;c<audio.numberOfChannels;c++)for(const x of audio.getChannelData(c)){requireThat(Number.isFinite(x),"Nonfinite decoded PCM");peak=Math.max(peak,Math.abs(x))}
+ if(peak>1)for(let c=0;c<audio.numberOfChannels;c++){const x=audio.getChannelData(c);for(let i=0;i<x.length;i++)x[i]/=peak}
  return audio;
 }
-export function verifyAudioGate(){return {enabled:false,neutralEnabled:false,physicalOutputValidated:false,reason:"Native browser DSP tested. Physical output, route/transitions and intersample strategy remain unvalidated. Reference eligibility is a separate gate; neutral output is also locked."}}
+export function verifyAudioGate(){return {enabled:false,neutralEnabled:false,physicalOutputValidated:false,reason:"Native browser DSP tested. Production eligibility is locked; session-scoped Owner Testing has separate runtime digital checks. Physical output and acoustic exposure remain unvalidated."}}

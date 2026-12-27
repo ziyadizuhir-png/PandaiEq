@@ -368,6 +368,54 @@ def lifecycle(p,ctx):
     (OUT/"silent-lifecycle.json").write_text(json.dumps(x,indent=2))
     return x
 
+def owner_audio(p,ctx):
+    load(p)
+    result=p.evaluate((HERE/"browser-owner.js").read_text())
+    (OUT/"owner-digital-checks.json").write_text(json.dumps(result,indent=2))
+    return result
+
+def owner_ui(p,ctx):
+    # Exercise actual production Owner Testing entry, with a browser-supported
+    # positively identified silent destination. Not physical audio evidence.
+    p.add_init_script("""(() => {const Native=window.AudioContext;window.AudioContext=class extends Native {
+      constructor(opts={}){super({...opts,sinkId:{type:"none"}});if(this.sinkId?.type!=="none")throw Error("No silent sink")}
+    }})()""")
+    load(p);p.locator("#owner-banner").click();p.locator("#owner-consent").check();p.locator("#owner-activate").click()
+    go(p,"iems");p.locator("#iems [data-go=import]").first.click()
+    p.locator("#model").fill("CI owner experimental")
+    p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
+    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#quick-consent").check()
+    p.locator("#import-form [type=submit]").click();expect(p.locator("#current")).to_have_text("CI owner experimental");fit_wait(p)
+    expect(p.locator("#context")).to_contain_text("owner experimental")
+    p.locator("#dock [data-go=listen]").click();fs=48000;t=np.arange(fs*8)/fs
+    x=.30*np.sin(2*np.pi*300*t)+.20*np.sin(2*np.pi*2000*t);buf=io.BytesIO()
+    with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
+    p.locator("#music").set_input_files({"name":"CI-owner.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
+    expect(p.locator("#track-label")).to_contain_text("8.00 s")
+    p.locator("#play-owner").click();expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000)
+    p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=15000)
+    go(p,"tune");set_slider(p,2,1.5);fit_wait(p);expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
+    p.locator("#dock-stop").click();expect(p.locator("#player-sub")).to_contain_text("muted")
+    p.locator("#dock [data-go=listen]").click();p.locator("#lock-loop").click();p.locator("#owner-loop").click()
+    p.locator("#condition").select_option("Previous / current");p.locator("#prepare-ab").click();expect(p.locator("#ab-status")).to_contain_text("BS.1770",timeout=45000)
+    p.locator("#ab-a").click();expect(p.locator("#ab-a")).to_have_attribute("aria-pressed","true");p.locator("#ab-b").click()
+    p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
+    p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
+    p.locator("#vote-tie").click();expect(p.locator("#blind-state")).to_contain_text("Vote saved")
+    p.locator("#study-skip").click();go(p,"tune")
+    p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.locator("#enter-sweep").click()
+    p.locator("#play-tone").click();expect(p.locator("#stimulus-info")).to_contain_text("automatic stop",timeout=15000)
+    p.locator("#stop").click();p.locator("#cancel-sweep").click();p.locator("#calibration [data-go=tune]").click()
+    p.locator("#owner-banner").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
+    expect(p.locator("#feedback-count")).to_contain_text("2 local")
+    data,_=download(p,"#feedback-export");record=json.loads(data)
+    assert record["qualified"] is False and len(record["observations"])==2 and all(not x["qualified"] for x in record["observations"])
+    p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
+    p.locator("#owner-deactivate").click();expect(p.locator("#owner-state")).to_contain_text("Inactive")
+    expect(p.locator("#play-owner")).to_be_disabled()
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()
+    return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"loopAB":True,"blindExperimentalVote":True,"tone":True,"feedback":True,"reloadRequiresConsent":True,"physicalOutputValidated":False}
+
 def offline(p,ctx):
     load(p);import_iem(p,"CI offline","5128")
     p.evaluate("Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('SW timeout')),12000))])")
@@ -409,7 +457,7 @@ def update_cache(p,ctx):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("calibration",calibration_workflow),("smart_listening",smart_listening),("target_import",target_import),("master_wp17",master_workflow),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("owner_audio",owner_audio),("owner_ui",owner_ui),("calibration",calibration_workflow),("smart_listening",smart_listening),("target_import",target_import),("master_wp17",master_workflow),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))

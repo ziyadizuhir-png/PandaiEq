@@ -3,6 +3,7 @@ import {response,requireThat} from "../dsp/biquad.ts";
 import {target,compose,pilot,targetGrid,renderText,validateControls} from "./target.ts";
 import type {Six} from "./target.ts";
 import type {Reference,Review} from "./registry.ts";
+import type {OwnerDraft} from "./owner-draft.ts";
 import type {Measurement} from "./fr.ts";
 import type {Anchor} from "./environment.ts";
 import {sha,freeze} from "./fr.ts";
@@ -15,8 +16,8 @@ export function bodyResponse(g:number,f:readonly number[]){
 export function bodyTarget(r:Reference,z:Six,g:number,f:readonly number[]=targetGrid){
  const y=target(r,z,pilot,f),p=bodyResponse(g,f);return freeze(y.map((v,i)=>v+p[i]));
 }
-export function bodyCompose(r:Reference,m:Measurement,z:Six,g:number,review:Review|undefined,f:readonly number[]){
- const rows=compose(r,m,z,pilot,review,f),p=bodyResponse(g,f);
+export function bodyCompose(r:Reference,m:Measurement,z:Six,g:number,review:Review|undefined,f:readonly number[],ownerDraft?:OwnerDraft){
+ const rows=compose(r,m,z,pilot,review,f,ownerDraft),p=bodyResponse(g,f);
  return freeze(rows.map((v,i)=>({...v,p:v.p+p[i],desired:v.desired+p[i]})));
 }
 export async function bodyProfile(r:Reference,z:Six,g:number,parent:string|null=null,anchor:Anchor|null=null){

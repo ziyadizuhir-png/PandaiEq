@@ -7,7 +7,7 @@ self.onmessage=(e:MessageEvent)=>{
  try{
   // Legacy silent design prototype uses pre-composed rows. The MVP sends
   // immutable domain snapshots for off-main-thread composition.
-  const composeDomain=(f:readonly number[])=>domain.body===undefined?compose(domain.ref,domain.measurement,domain.controls,domain.basis,domain.review,f):bodyCompose(domain.ref,domain.measurement,domain.controls,domain.body,domain.review,f);
+  const composeDomain=(f:readonly number[])=>domain.body===undefined?compose(domain.ref,domain.measurement,domain.controls,domain.basis,domain.review,f,domain.ownerDraft):bodyCompose(domain.ref,domain.measurement,domain.controls,domain.body,domain.review,f,domain.ownerDraft);
   const rows=domain?composeDomain(trainingGrid()):e.data.rows;
   const dense=domain?composeDomain(validationGrid()):e.data.dense;
   const result=fit(rows,dense,options);

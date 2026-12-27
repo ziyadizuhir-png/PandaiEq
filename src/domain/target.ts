@@ -2,6 +2,8 @@ import {response,requireThat,logGrid} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
 import {aligned,freeze,parseFR,sha} from "./fr.ts";
 import type {Measurement} from "./fr.ts";
+import {ownerDraftEligibility} from "./owner-draft.ts";
+import type {OwnerDraft} from "./owner-draft.ts";
 import {compatibility} from "./registry.ts";
 import type {Reference,Review} from "./registry.ts";
 export type Six=readonly [number,number,number,number,number,number]; // absolute tilt, additive gain for others
@@ -34,8 +36,8 @@ export function responseLayers(r:Reference,z:Six,b:Basis,f:readonly number[]){
  return freeze({reference,tilt,controls,personalPreference,calibration:f.map(()=>0),globalTransferActive:false});
 }
 export type Sample={f:number;desired:number;weight:number;eligible:boolean;forbidden:boolean;p:number};
-export function compose(r:Reference,m:Measurement,z:Six,b:Basis,review:Review|undefined,f:readonly number[]){
- const check=compatibility(r,m,review);requireThat(check.eligible,check.reason);
+export function compose(r:Reference,m:Measurement,z:Six,b:Basis,review:Review|undefined,f:readonly number[],ownerDraft?:OwnerDraft){
+ const check=compatibility(r,m,review);requireThat(check.eligible||(ownerDraftEligibility(r,m,ownerDraft).eligible),check.reason);
  const layers=responseLayers(r,z,b,f),p=layers.personalPreference,t=layers.reference.map((v,i)=>v+p[i]);
  const rows:Sample[]=f.map((x,i)=>{
   const a=aligned(m.curve,x),u=m.uncertainty.find(v=>x>=v.lo&&x<=v.hi);
