@@ -1,7 +1,7 @@
 // Internal listening-session identity; never persisted or imported as production approval.
 import {requireThat,coefficients,magnitudePhase,logGrid} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
-import {candidateGain,nativeFilter,renderNativeOffline,supportedRates} from "./native.ts";
+import {candidateGain,nativeFilter,renderNativeOffline,supportedRates,BOUNDED_INPUT_CEILING_DB} from "./native.ts";
 import {renderPCM} from "./offline.ts";
 import {intersampleProxy} from "./loudness.ts";
 const sessions=new WeakSet<OwnerSession>();
@@ -14,7 +14,7 @@ export function activateOwnerTesting(consent:boolean):OwnerSession{
 }
 export function revokeOwnerTesting(s:OwnerSession){sessions.delete(s)}
 export function ownerTestingActive(s:unknown):s is OwnerSession{return typeof s==="object"&&s!==null&&sessions.has(s as OwnerSession)}
-export const OWNER_VOLUME_MAX=.5,OWNER_VOLUME_DEFAULT=.25;
+export const OWNER_VOLUME_MAX=1,OWNER_VOLUME_DEFAULT=.5;
 export function assertOwnerSession(s:unknown){requireThat(ownerTestingActive(s),"Invalid listening session")}
 export function normalizePCM(channels:readonly Float32Array[]){
  let peak=0;
@@ -29,7 +29,7 @@ export async function verifyOwnerBank(ctx:BaseAudioContext,bank:readonly Filter[
  const fs=ctx.sampleRate;
  requireThat(supportedRates.some(v=>v===fs),"Unsupported actual sample rate");
  const plan=candidateGain(bank,fs);
- requireThat(plan.sampleBound<=10**(-18/20)+1e-10&&plan.gain<=1,"Combined bounded-input headroom failed");
+ requireThat(plan.sampleBound<=10**(BOUNDED_INPUT_CEILING_DB/20)+1e-10&&plan.gain<=1,"Combined bounded-input headroom failed");
  const f=Float32Array.from([...logGrid(150,20,Math.min(20000,fs*.49)),...plan.bank.map(k=>k.fc)]);
  let maxDb=0,maxPhase=0;
  for(const k of plan.bank){

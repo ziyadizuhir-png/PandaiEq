@@ -18,7 +18,7 @@ async()=>{
    check(await rejects(()=>p.setFittedState(v,fs===48000?44100:48000,2,"wrong")),"wrong rate");
    check(await rejects(()=>p.setFittedState({...v,feasible:false},fs,2,"unsafe")),"unsafe fit");
    check(await rejects(()=>p.setFittedState(v,fs,1,"stale")),"stale fit");
-   check(await rejects(()=>p.setVolume(.51)),"volume cap");
+   check(await rejects(()=>p.setVolume(1.01)),"volume cap");
    await p.setLoop(.2,4.2);const m=await p.prepareOwnerComparison([],"neutral","test-b");check(m.eligible&&m.residual<=.1&&m.gain.every(g=>g<=1),"match");
    await p.setCondition("A");await p.play();await wait(100);check(p.conditionIdentity==="neutral","A identity");
    const starts=p.snapshot.sourceStarts,t=performance.now();await p.setCondition("B");const switchMs=performance.now()-t;check(p.conditionIdentity==="test-b"&&p.snapshot.sourceStarts===starts,"B identity and persistent source");

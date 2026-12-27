@@ -41,14 +41,15 @@ function sectionBound(k:Filter,fs:number){
  }
  throw Error("Impulse tail bound not established");
 }
+export const BOUNDED_INPUT_CEILING_DB = -13;
 export function candidateGain(bank:readonly Filter[],fs:number){
  const q=validateNativeBank(bank,fs),h=headroom(q,fs);
  let l1=1;
  for(const k of q)l1*=sectionBound(k,fs);
  requireThat(Number.isFinite(l1)&&l1>0,"Invalid combined bound");
- // -18 dBFS bounded-input sample target plus 1 dB sampled EQ headroom.
- // Not a true-peak or output-device certificate. No gain increase over unity.
- const gain=Math.min(1,10**(h.preampDb/20),10**(-18/20)/Math.max(1,l1));
+ // -13 dBFS bounded-input sample target plus 1 dB sampled EQ headroom (keeps worst-case
+ // 8x alternating-sign intersample proxy < 0.5). Not a true-peak or DAC/SPL certificate.
+ const gain=Math.min(1,10**(h.preampDb/20),10**(BOUNDED_INPUT_CEILING_DB/20)/Math.max(1,l1));
  return {bank:q,gain,l1,preampDb:20*Math.log10(gain),nominalPreampDb:h.preampDb,sampleBound:l1*gain,truePeakCertified:false as const,playbackAuthorized:false as const};
 }
 export function nativeFilter(ctx:BaseAudioContext,k:Filter){
