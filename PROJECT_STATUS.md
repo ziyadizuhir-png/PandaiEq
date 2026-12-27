@@ -127,3 +127,8 @@ Owner explicitly requires seven directly visible controls. New tune-seven-v1 kee
 
 ### Reference bootstrap UX improvement
 Prior public shell required manually selecting both original files. Since the owner already authorized the repository copies and the repository is public, the app now retrieves those exact existing originals directly from the pinned GitHub commit (no new reference redistribution or bundled TXT). The pinned SHA-256 checks and registry checks are unchanged. Verified original bytes are saved locally for offline reopening; no private FR or audio is sent. If network or an original is unavailable, the setup requests only remaining missing files and rejects hash mismatches. No DSP, target, calibration or profile semantics changed. Browser/deployment evidence in the associated CI run.
+
+## Revamp stage 1 — DSP engine speed (measured, Node 22, 241-pt grid, 48 kHz, mixed, 5 runs)
+`node scripts/fit-bench.ts`: candidate-atom responses are now cached per grid/rate (results bit-identical; `npm test` 65/65).
+- Bass +6 dB shelf: p50 36 → 11 ms. High-band +4 dB@11k: 31 → 14 ms. All-max 6-control target: ~550–630 ms (refine-bound, unchanged; 9 filters, WRMS 0.080).
+- Not measured: phone CPU. Filter count, safety bounds and `pilot-v1` parity unchanged. Stage 2 (workflow) and 3 (UI) pending.

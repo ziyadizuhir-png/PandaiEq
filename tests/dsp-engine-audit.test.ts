@@ -78,3 +78,14 @@ test("DSP audit: supportedRates includes 88.2, 176.4 and 192 kHz across native a
   const proxy = intersampleProxy(sig.subarray(0, 4096), fs192);
   assert.ok(proxy.proxyPeak > 0.19 && proxy.proxyPeak < 0.25);
 });
+
+test("DSP revamp: atom cache keeps repeated fits bit-identical", () => {
+  const f = logGrid(241);
+  const d = response([{kind: "LS", fc: 105, s: 1, g: 5}, {kind: "PK", fc: 3000, q: 2, g: -3}], f, 48000);
+  const rows = f.map((x, i) => ({f: x, desired: d[i], weight: 1, eligible: true, forbidden: false, p: d[i]}));
+  const a = fit(rows, rows, {fs: 48000, slots: 10, mixed: true, budget: 6500});
+  const b = fit(rows, rows, {fs: 48000, slots: 10, mixed: true, budget: 6500});
+  assert.deepEqual(a.filters, b.filters);
+  const c = fit(rows, rows, {fs: 48000, slots: 10, mixed: false, budget: 6500});
+  assert.ok(c.filters.every(k => k.kind === "PK"), "mixed=false must not reuse shelf atoms");
+});

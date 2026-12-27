@@ -29,6 +29,14 @@ export function metrics(bank:readonly Filter[],rows:readonly Sample[],fs:number)
  return {wrms:Math.sqrt(se/sw),rms:Math.sqrt(un/n),max,maxHz,maxLt8k:lt,maxUpper:up,spill,dipViolation:dip,boundary:Math.max(Math.abs(y[0]-rows[0].desired),Math.abs(y.at(-1)!-rows.at(-1)!.desired)),regions};
 }
 export type FitResult={filters:Filter[];metrics:Metrics;headroom:ReturnType<typeof headroom>;evaluations:number;runtimeMs:number;termination:"tolerance"|"budget"|"identity";feasible:boolean;triage:boolean;status:"draft";reason:string};
+// Candidate-atom responses depend only on grid, rate and shape set, so reuse them across refits (slider drags).
+const atomCache=new Map<string,number[][]>();
+function shapeAtoms(shapes:readonly Filter[],f:readonly number[],fs:number,atom:(k:Filter)=>number[]):number[][]{
+ const key=`${fs}|${shapes.length}|${f.length}|${f[0]}|${f.at(-1)}|${f[f.length>>1]}|${shapes[shapes.length-1].fc}`;
+ let hit=atomCache.get(key);
+ if(!hit){hit=shapes.map(k=>atom(k));if(atomCache.size>=4)atomCache.delete(atomCache.keys().next().value!);atomCache.set(key,hit)}
+ return hit;
+}
 export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions):FitResult{
  const start=performance.now(),{fs,slots,mixed,budget}=o;
  const cfg:FitConfig={...DEFAULT_FIT_CONFIG,...o.config};
@@ -109,7 +117,7 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
    for(const q of [.45,1,3,7])shapes.push({kind:"PK",fc,q,g:1});
    if(mixed)for(const kind of ["LS","HS"] as const)shapes.push({kind,fc,s:1,g:1});
   }
-  const atoms=shapes.map(k=>atom(k)),used=new Set<number>();
+  const atoms=shapeAtoms(shapes,f,fs,atom),used=new Set<number>();
   for(let n=bank.length;n<slots;n++){
    if(evals>=budget){termination="budget";break}
    const residual=d.map((v,i)=>v-cur[i]);
