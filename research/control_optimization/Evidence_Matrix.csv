@@ -1,0 +1,13 @@
+id,source,date,url,access,observation,limit,decision
+P1,Sean Olive AES Headphone Technology paper 2,2025-08,https://aes.org/publications/elibrary-page/?id=22928,abstract,36 mostly trained listeners three tracks DF 5128 bass peak 3k and treble with four clusters and small average 3k change,group mean cannot exclude a need for mids,include broad comparator
+S20,Olive et al AES 157 paper 10193,2024-10,https://aes.org/publications/elibrary-page/22696.pdf,paper PDF relevant passages plus prior WP review,32 listeners three programs two repeats two top curves Har2019 and SoundGuys,selected listeners and reference implementation,blind repeats
+S3,Olive Welti Khonsaripour paper 9878,2017-10,https://aes.org/publications/elibrary-page/?id=19275,abstract,model of IE ratings from response deviation,group regression not owner optimum,compare target errors
+P2,SoundGuys The house curve,2024-10-17 revision,https://www.soundguys.com/soundguys-house-curve-54290/,publisher article,benchmark products selected by team across headphone types,development not blind external trial,separate validation S20
+S9,Auditory filter shapes at low center frequencies,1990-07,https://pubmed.ncbi.nlm.nih.gov/2380441/,abstract,notched noise at 100 to 800 Hz,not a full-band preference scale,ERB sensitivity only
+X5,Neely and Gorga JASA,1998-11,https://pubmed.ncbi.nlm.nih.gov/9821338/,prior WP16 abstract,position and reflected pressure in ear canal,probe not owner IEM,reseat
+P3,Acoustic characteristics of English fricatives,2000-09,https://pubmed.ncbi.nlm.nih.gov/11008825/,abstract,multiple static and temporal cues distinguish fricatives,phonetics not preferred EQ,no fixed sibilance slider
+P4,Factors Influencing the Spectral Clarity of Vocals in Music Mixes,2019,https://aes.org/publications/elibrary/elibrary-page/?id=20307,abstract,clarity depends on program and voice backing ratio,mixing not IEM,check diverse music
+P5,Bayesian analysis of paired-comparison sound quality ratings,2019-11,https://pubmed.ncbi.nlm.nih.gov/31795670/,abstract,graded responses and ties improve precision in simulations plus hearing aid example,not a WP17 trial,allow ties
+P6,Preference based Personalization of Hearing Aids,2009,https://www2.imm.dtu.dk/pubdb/pubs/6184-full.html,thesis abstract,Gaussian process active ratings and inconsistent assessments,hearing aid settings not IE tones,test menu search only
+X1,IEC 60318-4,2010,https://webstore.iec.ch/en/publication/1445,WP16 scope,simulator lacks realistic human leakage,not full text,check seal
+S0,CrinEar Reference,undated,https://crinear.com/reference,WP14 manufacturer statement,describes tilted JM-1 with bass,not exact official curve or independent validation,no canonical neutrality
