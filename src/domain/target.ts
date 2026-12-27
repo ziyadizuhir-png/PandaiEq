@@ -28,14 +28,22 @@ export function validateControls(z:Controls,b:Basis){
  requireThat(typeof b.version==="string"&&!!b.version.trim()&&Array.isArray(b.shapes)&&b.shapes.length===5&&b.shapes.every((x,i)=>x.kind===pilot.shapes[i].kind&&x.g===0),"Invalid basis");
  response(b.shapes,[1000],48000);
 }
-export function preference(r:Reference,z:Controls,b:Basis,f:readonly number[]){
+export const TARGET_TUNING=freeze({
+ referenceFs:48000,
+ alignLoHz:500,alignHiHz:2000,
+ smoothStartHz:7000,smoothSpanHz:2000,
+ weightDropHz:8000,taperStartHz:16000,taperSpanHz:3000,
+ rig711MinHz:100,rig711FadeStartHz:40,rig711FadeSpanHz:60,
+ dipDetectThresholdDb:6,
+});
+export function preference(r:Reference,z:Controls,b:Basis,f:readonly number[],fs:number=TARGET_TUNING.referenceFs){
  validateControls(z,b);if(isSeven(b)){
-  const base=preference(r,legacySix(z),pilot,f);
+  const base=preference(r,legacySix(z),pilot,f,fs);
   if(z[3]===0)return base;
-  const body=response([{kind:"PK",fc:800,q:1,g:z[3]}],f,48000);return base.map((v,i)=>v+body[i]);
+  const body=response([{kind:"PK",fc:800,q:1,g:z[3]}],f,fs);return base.map((v,i)=>v+body[i]);
  }
  const bank=b.shapes.map((x,i)=>({...x,g:z[i+1]}));
- return response(bank,f,48000).map((v,i)=>v+(z[0]-r.tilt)*Math.log2(f[i]/1000));
+ return response(bank,f,fs).map((v,i)=>v+(z[0]-r.tilt)*Math.log2(f[i]/1000));
 }
 export const targetGrid=freeze([...Array.from({length:479},(_,i)=>20*2**(i/48)),20000]);
 export function target(r:Reference,z:Controls,b:Basis=pilot,f:readonly number[]=targetGrid){
@@ -44,12 +52,12 @@ export function target(r:Reference,z:Controls,b:Basis=pilot,f:readonly number[]=
 export type CalibrationDraft={key:string;measurementHash:string;referenceId:string;fit:string;filter:Filter;validated:false}; // deliberately not enabled this phase
 // Manual target controls are THE preference layer, not an additional global delta.
 // Calibration is a separate, inactive layer until residual listening validation.
-export function responseLayers(r:Reference,z:Controls,b:Basis,f:readonly number[]){
+export function responseLayers(r:Reference,z:Controls,b:Basis,f:readonly number[],fs:number=TARGET_TUNING.referenceFs){
  validateControls(z,b);
  const reference=f.map(x=>{const a=aligned(r.curve,x);requireThat(a!==null,"Reference coverage gap");return a});
  const tilt=f.map(x=>(z[0]-r.tilt)*Math.log2(x/1000));
- const controls=b.shapes.map((k,i)=>response([{...k,g:z[i+1]}],f,48000));
- const personalPreference=isSeven(b)?responseLayers(r,legacySix(z),pilot,f).personalPreference.map((v,i)=>v+(z[3]===0?0:controls[2][i])):tilt.map((v,i)=>v+controls.reduce((sum,c)=>sum+c[i],0));
+ const controls=b.shapes.map((k,i)=>response([{...k,g:z[i+1]}],f,fs));
+ const personalPreference=isSeven(b)?responseLayers(r,legacySix(z),pilot,f,fs).personalPreference.map((v,i)=>v+(z[3]===0?0:controls[2][i])):tilt.map((v,i)=>v+controls.reduce((sum,c)=>sum+c[i],0));
  return freeze({reference,tilt,controls,personalPreference,calibration:f.map(()=>0),globalTransferActive:false});
 }
 const smoothstep=(t:number)=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x)};
@@ -64,7 +72,7 @@ export type Sample={f:number;desired:number;weight:number;eligible:boolean;forbi
 export function compose(r:Reference,m:Measurement,z:Controls,b:Basis,review:Review|undefined,f:readonly number[],ownerDraft?:OwnerDraft){
  const check=compatibility(r,m,review);requireThat(check.eligible||(ownerDraftEligibility(r,m,ownerDraft).eligible),check.reason);
  const layers=responseLayers(r,z,b,f),p=layers.personalPreference;
- const refBand=bandOffset(r.curve,500,2000),measBand=bandOffset(m.curve,500,2000);
+ const refBand=bandOffset(r.curve,TARGET_TUNING.alignLoHz,TARGET_TUNING.alignHiHz),measBand=bandOffset(m.curve,TARGET_TUNING.alignLoHz,TARGET_TUNING.alignHiHz);
  requireThat(refBand!==null&&measBand!==null,"Missing alignment band");
  const rows:Sample[]=f.map((x,i)=>{
   const rawM=interp(m.curve,x),rawR=interp(r.curve,x);
@@ -72,19 +80,19 @@ export function compose(r:Reference,m:Measurement,z:Controls,b:Basis,review:Revi
   const devRaw=rawM===null?null:(rawM-measBand!)-(rawR-refBand!);
   let dev=devRaw;
   // Blend smoothly into 1/3-octave smoothed deviation across 7-9 kHz.
-  if(devRaw!==null&&x>7000){const sm=smoothDeviationThirdOct(m.curve,r.curve,x,measBand!,refBand!);if(sm!==null){const t=smoothstep((x-7000)/2000);dev=devRaw*(1-t)+sm*t}}
+  if(devRaw!==null&&x>TARGET_TUNING.smoothStartHz){const sm=smoothDeviationThirdOct(m.curve,r.curve,x,measBand!,refBand!);if(sm!==null){const t=smoothstep((x-TARGET_TUNING.smoothStartHz)/TARGET_TUNING.smoothSpanHz);dev=devRaw*(1-t)+sm*t}}
   const u=m.uncertainty.find(v=>x>=v.lo&&x<=v.hi);
-  const valid=dev!==null&&x<=16000&&(r.family!=="711"||x>=100)&&u?.usable!==false;
+  const valid=dev!==null&&x<=TARGET_TUNING.taperStartHz&&(r.family!=="711"||x>=TARGET_TUNING.rig711MinHz)&&u?.usable!==false;
   const l=aligned(m.curve,x/2**(1/6)),h=aligned(m.curve,x*2**(1/6)),cur=aligned(m.curve,x);
-  const dip=valid&&x<8000&&l!==null&&h!==null&&cur!==null&&(l+h)/2-cur>=6;
+  const dip=valid&&x<TARGET_TUNING.weightDropHz&&l!==null&&h!==null&&cur!==null&&(l+h)/2-cur>=TARGET_TUNING.dipDetectThresholdDb;
   const rawDesired=(dev!==null?p[i]-dev:p[i])+layers.calibration[i];
   // Smoothly taper off residual correction above 16 kHz (no step jump at band edges).
   let desired=rawDesired;
-  if(dev!==null&&x>16000){const fade=1-smoothstep((x-16000)/3000);desired=p[i]+(rawDesired-p[i])*fade}
+  if(dev!==null&&x>TARGET_TUNING.taperStartHz){const fade=1-smoothstep((x-TARGET_TUNING.taperStartHz)/TARGET_TUNING.taperSpanHz);desired=p[i]+(rawDesired-p[i])*fade}
   let wBase=1;
-  if(x>8000)wBase=1-0.65*smoothstep(Math.log2(x/8000));
-  if(x>16000)wBase=0.35-0.2*smoothstep((x-16000)/3000);
-  if(r.family==="711"&&x<100)wBase=0.15+0.85*smoothstep((x-40)/60);
+  if(x>TARGET_TUNING.weightDropHz)wBase=1-0.65*smoothstep(Math.log2(x/TARGET_TUNING.weightDropHz));
+  if(x>TARGET_TUNING.taperStartHz)wBase=0.35-0.2*smoothstep((x-TARGET_TUNING.taperStartHz)/TARGET_TUNING.taperSpanHz);
+  if(r.family==="711"&&x<TARGET_TUNING.rig711MinHz)wBase=0.15+0.85*smoothstep((x-TARGET_TUNING.rig711FadeStartHz)/TARGET_TUNING.rig711FadeSpanHz);
   const weight=valid?(u?.sdDb==null?wBase:wBase/(1+u.sdDb**2)):.15;
   return {f:x,desired:dip?Math.min(desired,p[i]):desired,weight,eligible:valid,forbidden:!!dip,p:p[i]};
  });

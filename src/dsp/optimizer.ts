@@ -1,9 +1,19 @@
 import {coefficients,magnitudePhase,quantize,headroom,requireThat,response} from "./biquad.ts";
 import type {Filter} from "./biquad.ts";
 import type {Sample} from "../domain/target.ts";
-export type FitOptions={fs:number;slots:number;mixed:boolean;budget:number;initialBank?:readonly Filter[];localGoal?:{lo:number;hi:number;expected:readonly number[];thresholdDb:number}};
+export type FitConfig={
+ minGainDb:number;maxGainDb:number;minQ:number;maxQ:number;minFc:number;maxFc:number;
+ dipToleranceDb:number;dipMarginDb:number;triageWrmsDb:number;triageMaxLt8kDb:number;
+ regLambda:number;minStep:number;maxRounds:number;maxPreampFloorDb:number;
+};
+export const DEFAULT_FIT_CONFIG:Readonly<FitConfig>=Object.freeze({
+ minGainDb:-12,maxGainDb:6,minQ:.3,maxQ:10,minFc:20,maxFc:18000,
+ dipToleranceDb:.5,dipMarginDb:.05,triageWrmsDb:.08,triageMaxLt8kDb:.25,
+ regLambda:.025,minStep:.015,maxRounds:24,maxPreampFloorDb:-40,
+});
+export type FitOptions={fs:number;slots:number;mixed:boolean;budget:number;initialBank?:readonly Filter[];localGoal?:{lo:number;hi:number;expected:readonly number[];thresholdDb:number};config?:Partial<FitConfig>};
 export type Metrics={wrms:number;rms:number;max:number;maxHz:number;maxLt8k:number|null;maxUpper:number|null;spill:number|null;dipViolation:number;boundary:number;regions:{lo:number;hi:number}[]};
-export const DIP_TOLERANCE_DB=0.5;
+export const DIP_TOLERANCE_DB=DEFAULT_FIT_CONFIG.dipToleranceDb;
 const clamp=(x:number,l:number,h:number)=>Math.max(l,Math.min(h,x));
 export function metrics(bank:readonly Filter[],rows:readonly Sample[],fs:number):Metrics{
  const y=response(bank,rows.map(r=>r.f),fs);
@@ -21,22 +31,25 @@ export function metrics(bank:readonly Filter[],rows:readonly Sample[],fs:number)
 export type FitResult={filters:Filter[];metrics:Metrics;headroom:ReturnType<typeof headroom>;evaluations:number;runtimeMs:number;termination:"tolerance"|"budget"|"identity";feasible:boolean;triage:boolean;status:"draft";reason:string};
 export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions):FitResult{
  const start=performance.now(),{fs,slots,mixed,budget}=o;
+ const cfg:FitConfig={...DEFAULT_FIT_CONFIG,...o.config};
  requireThat(Number.isFinite(fs)&&fs>=44100&&fs<=192000&&Number.isInteger(slots)&&slots>=0&&slots<=10&&Number.isInteger(budget)&&budget>=0&&budget<=100000,"Invalid fit options");
- const hi=Math.min(18000,fs/2-1);
+ requireThat(cfg.minGainDb<cfg.maxGainDb&&cfg.minQ>0&&cfg.minQ<cfg.maxQ&&cfg.minFc>=20&&cfg.minFc<cfg.maxFc&&cfg.dipToleranceDb>=0&&cfg.triageWrmsDb>0&&cfg.triageMaxLt8kDb>0,"Invalid fit config");
+ const hi=Math.min(cfg.maxFc,fs/2-1);
  for(const a of [rows,dense])requireThat(a.length>=2&&a.some(r=>r.eligible)&&a.every((r,i)=>[r.f,r.desired,r.weight,r.p].every(Number.isFinite)&&r.f>(a[i-1]?.f??0)&&r.f<=fs/2&&r.weight>0),"Invalid fitting rows");
  const f=rows.map(r=>r.f),d=rows.map(r=>r.desired),w=rows.map(r=>r.weight);
  const forb=rows.map(r=>r.forbidden),pref=rows.map(r=>r.p);
  const forbCount=forb.filter(Boolean).length;
  const dipLambda=forbCount>0?Math.max(25,240/forbCount):0;
+ const regSq=cfg.regLambda**2;
  let evals=0,termination:FitResult["termination"]="tolerance";
  const atom=(k:Filter)=>{const a=coefficients(k,fs);return f.map(x=>magnitudePhase(a,x,fs)[0])};
  const objective=(y:number[],bank:Filter[])=>{
   let s=0;
   for(let i=0;i<y.length;i++){
    const e=y[i]-d[i];s+=w[i]*e*e;
-   if(forb[i]){const over=y[i]-pref[i]-0.05;if(over>0)s+=dipLambda*over*over}
+   if(forb[i]){const over=y[i]-pref[i]-cfg.dipMarginDb;if(over>0)s+=dipLambda*over*over}
   }
-  return s+.025**2*bank.reduce((sum,k)=>sum+k.g*k.g,0);
+  return s+regSq*bank.reduce((sum,k)=>sum+k.g*k.g,0);
  };
  let bank:Filter[]=[],cur=f.map(()=>0);let best:FitResult|null=null,bestGoal=Infinity;
  const goal=o.localGoal,goalRows=goal?dense.map((r,i)=>({r,i})).filter(({r})=>r.f>=goal.lo&&r.f<=goal.hi):[];
@@ -44,8 +57,8 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
  const goalError=(bank:readonly Filter[])=>goal?Math.max(...response(bank,goalRows.map(({r})=>r.f),fs).map((v,i)=>Math.abs(v-goal.expected[goalRows[i].i]))):0;
  const consider=()=>{
   const q=bank.map(quantize),m=metrics(q,dense,fs),hr=headroom(q,fs);
-  const feasible=m.dipViolation<=DIP_TOLERANCE_DB&&hr.poleRadius<1&&hr.preampDb>=-40;
-  const triage=feasible&&m.wrms<=.08&&(m.maxLt8k??Infinity)<=.25;
+  const feasible=m.dipViolation<=cfg.dipToleranceDb&&hr.poleRadius<1&&hr.preampDb>=cfg.maxPreampFloorDb;
+  const triage=feasible&&m.wrms<=cfg.triageWrmsDb&&(m.maxLt8k??Infinity)<=cfg.triageMaxLt8kDb;
   const v:FitResult={filters:q,metrics:m,headroom:hr,evaluations:evals,runtimeMs:0,termination,feasible,triage,status:"draft",reason:triage?"Numerical triage only; no hardware/audio approval":feasible?"Residual exceeds provisional gate":"Unsafe or forbidden correction"};
   const local=goalError(q),score=(x:FitResult,e:number)=>[x.feasible?0:1,x.triage?0:1,...(goal?[e<=goal.thresholdDb?0:1,e]:[]),x.metrics.maxLt8k??x.metrics.max,x.metrics.wrms,x.filters.length];
   const a=score(v,local),b=best?score(best,bestGoal):null;
@@ -54,16 +67,16 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
  };
  const refine=(stageLimit:number)=>{
   let steps=[Math.log(2)/6,.5,.2];let rounds=0;
-  while(evals<stageLimit&&Math.max(...steps)>0.015&&rounds++<24){
+  while(evals<stageLimit&&Math.max(...steps)>cfg.minStep&&rounds++<cfg.maxRounds){
    let changed=false;
    for(let j=0;j<bank.length&&evals<stageLimit;j++){
     const old=bank[j],oldA=atom(old);let obj=objective(cur,bank),winner=old,winY=cur;
     for(let axis=0;axis<(old.kind==="PK"?3:2)&&evals<stageLimit;axis++)for(const dir of [-1,1]){
      if(evals>=stageLimit)break;
      const k:Filter={...old};
-     if(axis===0)k.fc=clamp(k.fc*Math.exp(dir*steps[0]),20,hi);
-     if(axis===1)k.g=clamp(k.g+dir*steps[1],-12,3);
-     if(axis===2&&k.kind==="PK")k.q=clamp(k.q*Math.exp(dir*steps[2]),.3,10);
+     if(axis===0)k.fc=clamp(k.fc*Math.exp(dir*steps[0]),cfg.minFc,hi);
+     if(axis===1)k.g=clamp(k.g+dir*steps[1],cfg.minGainDb,cfg.maxGainDb);
+     if(axis===2&&k.kind==="PK")k.q=clamp(k.q*Math.exp(dir*steps[2]),cfg.minQ,cfg.maxQ);
      if(JSON.stringify(k)===JSON.stringify(old))continue;
      const a=atom(k),v=cur.map((x,i)=>x-oldA[i]+a[i]);const trial=bank.map((b,i)=>i===j?k:b);
      evals++;const next=objective(v,trial);if(next<obj-1e-9){obj=next;winner=k;winY=v}
@@ -72,7 +85,7 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
    }
    if(!changed)steps=steps.map(x=>x/2);
   }
-  return evals>=stageLimit||Math.max(...steps)>0.015?"budget":"tolerance";
+  return evals>=stageLimit||Math.max(...steps)>cfg.minStep?"budget":"tolerance";
  };
  if(rows.every(r=>Math.abs(r.desired)<1e-10)&&dense.every(r=>Math.abs(r.desired)<1e-10))termination="identity";
  if(rows.every(r=>r.forbidden&&r.desired>=r.p)&&dense.every(r=>r.forbidden&&r.desired>=r.p))termination="identity";
@@ -80,7 +93,7 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
  if(termination!=="identity"&&slots>0&&budget>0&&!satisfied){
   // Warm-start from previous bank when provided to minimize drift across small slider changes.
   if(o.initialBank?.length){
-   const seed=o.initialBank.slice(0,slots).map(k=>({...k})).filter(k=>(mixed||k.kind==="PK")&&k.fc>=20&&k.fc<=hi&&k.g>=-12&&k.g<=3&&(k.kind!=="PK"||(k.q>=.3&&k.q<=10)));
+   const seed=o.initialBank.slice(0,slots).map(k=>({...k})).filter(k=>(mixed||k.kind==="PK")&&k.fc>=cfg.minFc&&k.fc<=hi&&k.g>=cfg.minGainDb&&k.g<=cfg.maxGainDb&&(k.kind!=="PK"||(k.q>=cfg.minQ&&k.q<=cfg.maxQ)));
    if(seed.length){
     bank=seed;cur=response(bank,f,fs);evals++;
     termination=refine(Math.min(budget,evals+Math.max(120,Math.floor(budget/3))));
@@ -100,7 +113,7 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
   for(let n=bank.length;n<slots;n++){
    if(evals>=budget){termination="budget";break}
    const residual=d.map((v,i)=>v-cur[i]);
-   let idx=-1,val=-Infinity,g=0;atoms.forEach((a,j)=>{if(used.has(j))return;let dot=0,norm=0;for(let i=0;i<a.length;i++){dot+=a[i]*residual[i]*w[i];norm+=a[i]*a[i]*w[i]}const gain=clamp(dot/(norm+0.025**2),-12,3);const improvement=2*dot*gain-(norm+.025**2)*gain*gain;if(improvement>val){idx=j;val=improvement;g=gain}});
+   let idx=-1,val=-Infinity,g=0;atoms.forEach((a,j)=>{if(used.has(j))return;let dot=0,norm=0;for(let i=0;i<a.length;i++){dot+=a[i]*residual[i]*w[i];norm+=a[i]*a[i]*w[i]}const gain=clamp(dot/(norm+regSq),cfg.minGainDb,cfg.maxGainDb);const improvement=2*dot*gain-(norm+regSq)*gain*gain;if(improvement>val){idx=j;val=improvement;g=gain}});
    if(idx<0||val<1e-10)break;
    used.add(idx);bank.push({...shapes[idx],g});cur=response(bank,f,fs);evals++;
    const stageLimit=Math.min(budget,evals+Math.max(80,Math.floor((budget-evals)/(slots-n))));
@@ -108,7 +121,7 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
    if(emptyPassed){
     const previous=best as unknown as FitResult;
     const q=bank.map(quantize),m=metrics(q,dense,fs),hr=headroom(q,fs);
-    if(m.dipViolation<=DIP_TOLERANCE_DB&&hr.poleRadius<1&&hr.preampDb>=-40&&m.wrms<=.08&&(m.maxLt8k??Infinity)<=.25&&m.wrms<previous.metrics.wrms-1e-6){
+    if(m.dipViolation<=cfg.dipToleranceDb&&hr.poleRadius<1&&hr.preampDb>=cfg.maxPreampFloorDb&&m.wrms<=cfg.triageWrmsDb&&(m.maxLt8k??Infinity)<=cfg.triageMaxLt8kDb&&m.wrms<previous.metrics.wrms-1e-6){
       best={filters:q,metrics:m,headroom:hr,evaluations:evals,runtimeMs:0,termination,feasible:true,triage:true,status:"draft",reason:"Numerical triage; small-delta refinement; no hardware/audio approval"};
     }
     break;
