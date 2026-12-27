@@ -14,7 +14,7 @@ npm run build
 node scripts/serve.mjs
 ```
 
-Open http://127.0.0.1:4173 locally. The public-safe Owner Testing shell requires the original fixture-specific reference files locally (see [owner testing](implementation/mvp/OWNER_TESTING.md)); the GitHub Pages deployment is gated by CI. No reference TXT or owner data is part of that shell. The future features below remain planned.
+Open http://127.0.0.1:4173 locally. **[Open the verified Owner Testing PWA](https://ziyadizuhir-png.github.io/PandaiEq/).** The public-safe Owner Testing shell requires the original fixture-specific reference files locally (see [owner testing](implementation/mvp/OWNER_TESTING.md)); the GitHub Pages deployment is gated by CI. No reference TXT or owner data is part of that shell. The future features below remain planned.
 
 ## Product philosophy
 

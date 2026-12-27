@@ -1,9 +1,15 @@
 # Owner Testing Mode
-This is a private, session-scoped, experimental test build, not a release.
+This is a session-scoped experimental owner testing build, not a scientifically qualified production release. The static shell may be served on HTTPS without distributing pilot curves or owner data.
 It separates the **digital audio gate** from scientific and reference-provenance
 approval. The old production gate remains false. There is no automatic learning
 from these tests, no cross-rig conversion/pooling, no calibration transfer and
 no automatic target application. No user data is uploaded.
+
+## Android / Chrome hosted PWA (preferred once deployment is verified)
+- Open the verified experimental PWA: https://ziyadizuhir-png.github.io/PandaiEq/ (build 911a3cc746c5c4b23fa1d4f6f09f31d79b4079a8). Chrome menu → Install app when offered, then launch from Home.
+- On first launch select both exact original 5128 and 711 pilot TXT files from your local storage. Reference byte hashes are checked against the existing manifest, then stored locally in this origin. No Termux is needed for the hosted build. If a file is rejected do not edit/export/recreate it or bypass the hash check; use the original authorized file.
+- Backup first before clearing site data, or migrating from the old loopback origin; installed HTTPS and localhost have separate storage. Reference curves and music are not in public assets or public service-worker caches. Updates are offered explicitly.
+- The following loopback procedure is fallback only.
 
 ## Android / Chrome local loopback
 1. Download the successful CI artifact `pandai-mvp-shell` from the exact run in
@@ -32,9 +38,9 @@ no automatic target application. No user data is uploaded.
 - Import FR raw; isi nama, rig, units Hz/dB, pilih reference sepadan, tandakan
   deklarasi fit/seal jika benar. Advanced hanya untuk bukti domain terperinci.
   Draf keluarga rig bukan bukti fixture setara.
-- Import muzik sendiri ≤32 MB / ≤300 s (mono/stereo). Tekan Play untuk siapkan
+- Import muzik sendiri (mono/stereo; max 128 MiB compressed, 256 MiB decoded; no silent truncation). Full Track Loop default. Tekan Play untuk siapkan
   actual-rate fit; tekan Play semula setelah status checked. Neutral diagnostic
-  ialah pilihan eksplisit tanpa correction. Laraskan enam slider dan semak
+  ialah pilihan eksplisit tanpa correction. Laraskan tujuh slider termasuk Mid Body dan semak
   fitted/applied distinction; jika fit failed, jangan paksa.
 - Uji STOP, pause, seek, loop, bypass, DAC attach/detach, screen lock/background.
   Jangan naikkan volume mendadak: digital cap bukan SPL. Jika senyap,
@@ -45,16 +51,13 @@ no automatic target application. No user data is uploaded.
 - Untuk blind: buat dua fit berbeza, lock loop, Prepare previous/current, dengar
   A dan B, vote/tie/skip. Hidden repeat; tidak boleh vote jika actual banks sama.
   Hanya owner experimental vote, tidak qualified.
-- Smart Listening: pilih control, Find suitable excerpt, accept atau manual
-  loop, jangan bertukar automatik semasa A/B. Laporkan kegunaan sebenar.
+- Smart Listening: analysis automatically prepares seven rankings; pilih control, accept Smart Loop atau manual loop, jangan bertukar automatik semasa A/B. Laporkan kegunaan sebenar.
 - Calibration: confirm fit, pilih region 200–8000 Hz, stepped, warble atau
-  sweep satu oktaf terhad. Play short signal memerlukan tap setiap kali;
-  0.75 s, minimum rest 2 s, no automatic repeats. Mark suspected anomaly,
+  sweep logaritma sebenar (maksimum 6 s, 200–8000 Hz, forward/reverse); Current Tuned EQ default, Neutral Diagnostic explicit. Play short signal memerlukan tap setiap kali; stepped/warble 0.75 s, minimum rest 2 s, no automatic repeats. Mark suspected anomaly,
   repeat/reseat, refine. No diagnosis, no dip boost, no equal-loudness flattening.
   Simpan draft, Preview paired fit, pilih calibration A/B untuk music validation.
   Jangan anggap cadangan cut disahkan sebelum listening verification.
-- WP17 Mid Body: My Sound → research, fit, Audition; Return to six. Separate
-  experimental basis; no permanent seventh control. Compare matched in Listening.
+- Mid Body ialah slider keempat pada Tune, 800 Hz Q1 ±3 dB. Old six-control profiles load with Mid Body=0 and unchanged target. New seven-control basis remains scientifically experimental; optional research comparison remains separate.
 - My Sound → save manual revision; import another native IEM with matching
   reference; Apply saved My Sound with explicit manual consent; listen only
   after independent fit checks. Unknown rig, compensated/mismatch/leak cases
@@ -71,8 +74,7 @@ against native response (≤0.1 dB, ≤0.02 rad) and canonical impulse (≤1e-4 
 plus bounded sample gain and rendered stress proxy.
 The combined L1 impulse bound constrains input-normalized sample magnitude to
 ≤−18 dBFS before capped owner volume and comparison attenuation. Native chain
-starts muted, 20 ms fade-down before disconnection and fade-in; no simultaneous
-two-bank overlap. Volume defaults 25%, capped 50%. Tones cap 0.02 before volume,
+starts muted, ordinary EQ swaps preserve the source and use 25 ms bank priming plus 35 ms complementary crossfade. Two independently bounded banks coexist briefly; at most ten settled physical filters. Stop, seek, loop application and safety interruptions can use fades. Volume defaults 25%, capped 50%. Short tones cap 0.02 and guided sweep cap 0.005 before volume,
 raised-cosine edge ramps, cutoff/rest and persistent STOP. True peak proxy is not
 a complete DAC reconstruction certificate; no SPL or acoustic safety claim.
 Supported browser sink/device/state/visibility/pagehide events mute; route
