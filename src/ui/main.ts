@@ -35,7 +35,7 @@ import {decodeLibrary as decodeLib,recoverLibrary as recoverLib} from "./library
 import type {Item,BodyRevision,QuarantinedRecord} from "./library.ts";
 import {renderCurveGraph} from "./graph.ts";
 import type {GraphMode} from "./graph.ts";
-import {formatSweepSource,formatLiveBracket} from "./sweep.ts";
+import {formatSweepSource,formatLiveBracket,markerBlock} from "./sweep.ts";
 bindToastEvents();
 const registration="serviceWorker" in navigator?navigator.serviceWorker.register("./sw.js").catch(()=>null):Promise.resolve(null);
 const registry=await bootRegistry();
@@ -77,7 +77,7 @@ let allSmart:Record<string,{result?:{selected:Suggestion[]};error?:string}>={},s
 let smartWorker:Worker|null=null,smartReady=false,smartBusy=false,smartRev=0,smartTimer=0,smartChoices:Suggestion[]=[],smartAt=0;
 let player:CandidatePlayer|null=null, fitFs=48000, fitId:string|null=null, musicFile:File|null=null, decodedAudio:AudioBuffer|null=null;
 let calSession:{binding:CalibrationBinding;baseline:string}|null=null,calObs:Bracket[]=[],calKind:"Peak"|"Dip"="Peak",calSelected:string|null=null;
-let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number;kind:string}[]=[],selected:string|null=null;
+let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number;kind:string;path:"tuned"|"neutral";fit:string|null}[]=[],selected:string|null=null;
 let loopMode:"Full Track"|"Smart Loop"|"Manual Loop"="Full Track";
 let locked=false,loop=[0,12],suggestion=false,condition="A",blind=false;
 const calibrationPages=new Set(["calibration","sweep","markers","refinement","repeatability","calmusic","calresult"]);
@@ -551,9 +551,9 @@ click("sweep-run",()=>ownerAction(async()=>{
  const tick=()=>{const s=p.sweepStatus;if(!s){clearInterval(timer);timer=0;set("sweep-run","Start sweep");set("sweep-status","Sweep ended · rest ≥2 s");return}setFreq(s.frequency)};
  tick();timer=window.setInterval(tick,33)
 }));
-document.querySelectorAll<HTMLElement>("[data-mark]").forEach(b=>b.onclick=()=>{const active=player?.sweepStatus;if(active)setFreq(active.frequency);const m={id:crypto.randomUUID(),f:frequency,kind:b.dataset.mark!};markers.push(m);selected=m.id;set("marker-count",String(markers.length));set("sweep-status",m.kind+" @ "+frequency+" Hz · unconfirmed");renderSweepMeta()});
-function renderMarkers(){const box=$("marker-list");box.replaceChildren();for(const m of markers){const d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=m.kind+" · "+m.f+" Hz"+(selected===m.id?" · selected":"");d.append(h,makeButton("Select",()=>{selected=m.id;renderMarkers()}),makeButton("Revisit",()=>{selected=m.id;setFreq(m.f);renderSweepMeta();go("sweep")}),makeButton("Remove",()=>{markers=markers.filter(x=>x!==m);if(selected===m.id)selected=null;set("marker-count",String(markers.length));renderSweepMeta();renderMarkers()}));box.append(d)}($("refine") as HTMLButtonElement).disabled=!markers.some(m=>m.id===selected&&(m.kind==="Peak"||m.kind==="Dip"||m.kind==="Peak center"))}
-click("refine",()=>{const m=markers.find(x=>x.id===selected);if(!m)return;calObs=[];calKind=m.kind==="Dip"?"Dip":"Peak";inp("center").value=String(m.f);const {lo,hi}=pairMarkers(markers,m);inp("lower").value=lo?String(lo.f):"";inp("upper").value=hi?String(hi.f):"";inp("cut").value=m.kind==="Dip"?"0":"-0.5";inp("cut").disabled=m.kind==="Dip";set("cut-value",val("cut")+" dB");smartEstimate();go("refinement")});
+document.querySelectorAll<HTMLElement>("[data-mark]").forEach(b=>b.onclick=()=>{const active=player?.sweepStatus;if(active)setFreq(active.frequency);const neutralPath=val("signal-path")==="neutral",m={id:crypto.randomUUID(),f:frequency,kind:b.dataset.mark!,path:(neutralPath?"neutral":"tuned") as "tuned"|"neutral",fit:neutralPath?null:currentRealized?.identity??null};markers.push(m);selected=m.id;set("marker-count",String(markers.length));set("sweep-status",m.kind+" @ "+frequency+" Hz · unconfirmed");renderSweepMeta()});
+function renderMarkers(){const box=$("marker-list");box.replaceChildren();for(const m of markers){const d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=m.kind+" · "+m.f+" Hz · "+(m.path==="neutral"?"Neutral (rujukan sahaja)":"EQ Tune")+(selected===m.id?" · selected":"");d.append(h,makeButton("Select",()=>{selected=m.id;renderMarkers()}),makeButton("Revisit",()=>{selected=m.id;setFreq(m.f);renderSweepMeta();go("sweep")}),makeButton("Remove",()=>{markers=markers.filter(x=>x!==m);if(selected===m.id)selected=null;set("marker-count",String(markers.length));renderSweepMeta();renderMarkers()}));box.append(d)}($("refine") as HTMLButtonElement).disabled=!markers.some(m=>m.id===selected&&(m.kind==="Peak"||m.kind==="Dip"||m.kind==="Peak center"))}
+click("refine",()=>{const m=markers.find(x=>x.id===selected);if(!m)return;const block=markerBlock(m,currentRealized?.identity??null);if(block){toast(block);set("sweep-status",block);return}calObs=[];calKind=m.kind==="Dip"?"Dip":"Peak";inp("center").value=String(m.f);const {lo,hi}=pairMarkers(markers,m);inp("lower").value=lo?String(lo.f):"";inp("upper").value=hi?String(hi.f):"";inp("cut").value=m.kind==="Dip"?"0":"-0.5";inp("cut").disabled=m.kind==="Dip";set("cut-value",val("cut")+" dB");smartEstimate();go("refinement")});
 function smartEstimate(){
  try{const o={lo:Number(val("lower")),center:Number(val("center")),hi:Number(val("upper")),cut:calKind==="Dip"?0:Number(val("cut")),reseated:false},e=estimateShape([o],calKind,fitFs);set("smart-q",e.shape?.kind==="PK"?"Smart Q ≈ "+e.shape.q.toFixed(1)+" · shoulder mismatch "+(e.shoulderErrorOct??0).toFixed(2)+" oct · recheck after reseating":"No cut proposed")}catch{set("smart-q","Mark lower, center and upper frequencies first")}
 }
