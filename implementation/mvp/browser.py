@@ -157,12 +157,22 @@ def ui_storage(p,ctx):
     # CAS conflict uses actual IDB transaction. Snapshot remains unchanged.
     cas=p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();let failed=false;try{await writeLibrary({...r,revision:'bad'},'wrong')}catch(e){failed=true}return failed&&JSON.stringify(await readLibrary())===JSON.stringify(r)}""")
     assert cas
-    # Deliberately corrupt local state digest and verify fail closed on reload.
-    p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();await writeLibrary({...r,digest:'bad'},r.revision)}""")
+    # Deliberately edit items[0].notes in IndexedDB and verify fail-closed recovery + no overwrite on import.
+    before_edit=p.evaluate("""async()=>{const {readLibrary,writeLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();const edited=structuredClone(r);edited.items[0].notes='CORRUPT_EDIT_TEST';await writeLibrary(edited,r.revision);return {count:edited.items.length,models:edited.items.map(x=>x.measurement.model),revision:edited.revision}}""")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached")
     expect(p.locator("#toast")).to_contain_text("Library integrity mismatch")
     go(p,"iems");expect(p.locator("#iem-list")).not_to_contain_text("CI native 5128")
-    return {"startupMs":start,"debouncedFitMs":fit_ms,"unknownAndMismatchBlocked":True,"savedRestoredDeleted":True,"backupRestore":True,"transactionCAS":True,"corruptionDetected":True,"quotaNotExecuted":True}
+    expect(p.locator("#library-recovery")).to_contain_text("mod baca sahaja")
+    raw_data,_=download(p,"#export-raw-library")
+    raw_json=json.loads(raw_data)
+    assert len(raw_json["raw"]["items"])==before_edit["count"] and raw_json["raw"]["items"][0]["notes"]=="CORRUPT_EDIT_TEST"
+    go(p,"import")
+    p.locator("#model").fill("CI after corrupt");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
+    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
+    expect(p.locator("#import-status")).to_contain_text("disekat")
+    after_attempt=p.evaluate("""async()=>{const {readLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();return {count:r.items.length,models:r.items.map(x=>x.measurement.model),notes:r.items[0].notes,revision:r.revision}}""")
+    assert after_attempt["count"]==before_edit["count"] and after_attempt["revision"]==before_edit["revision"] and after_attempt["notes"]=="CORRUPT_EDIT_TEST" and "CI after corrupt" not in after_attempt["models"],after_attempt
+    return {"startupMs":start,"debouncedFitMs":fit_ms,"unknownAndMismatchBlocked":True,"savedRestoredDeleted":True,"backupRestore":True,"transactionCAS":True,"corruptionDetected":True,"corruptNoOverwrite":True,"rawRecoveryExport":True,"quotaNotExecuted":True}
 
 def migration(p,ctx):
     # Seed an actual v1 database before app boot on the same origin.
