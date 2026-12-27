@@ -59,8 +59,10 @@ def import_iem(p,name,family,reviewed=True,mismatch=False):
 def set_slider(p,i,value):
     p.locator("#slider-"+str(i)).evaluate("(e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))}",value)
 def fit_wait(p):
-    p.wait_for_function("document.querySelector('#tune-status').textContent.startsWith('Draf numerik')",timeout=35000)
-    return json.loads(p.locator("#diag").text_content())
+    # Read the status and diagnostics atomically; a scheduled fit may invalidate
+    # the previous result between two independent browser round trips.
+    return p.wait_for_function("""()=>{if(!document.querySelector('#tune-status').textContent.startsWith('Draf numerik'))return false;
+      try{return JSON.parse(document.querySelector('#diag').textContent)}catch{return false}}""",timeout=35000).json_value()
 def download(p,selector):
     with p.expect_download() as info:p.locator(selector).click()
     d=info.value
@@ -473,7 +475,9 @@ def owner_ui(p,ctx):
     p.on("dialog",choose_manual)
     try:p.locator(".record").filter(has_text="CI destination experimental").get_by_text("Apply saved My Sound").click()
     finally:p.remove_listener("dialog",choose_manual)
-    expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);expect(p.locator("#slider-2")).to_have_value("1.5")
+    expect(p.locator("#current")).to_have_text("CI destination experimental")
+    expect(p.locator("#tune")).to_be_visible();expect(p.locator("#slider-2")).to_have_value("1.5")
+    d=fit_wait(p);assert d["controls"][2]==1.5,d
     expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ")
     p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("[data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
     expect(p.locator("#feedback-count")).to_contain_text("2 local")
