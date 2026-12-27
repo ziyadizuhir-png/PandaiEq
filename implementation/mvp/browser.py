@@ -469,7 +469,10 @@ def owner_ui(p,ctx):
     go(p,"iems");p.locator("#iems [data-go=import]").first.click();p.locator("#model").fill("CI destination experimental");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
     p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);go(p,"iems")
-    answer(p,"");p.locator(".record").filter(has_text="CI destination experimental").get_by_text("Apply saved My Sound").click()
+    def choose_manual(d):d.accept("1") if d.type=="prompt" else d.accept()
+    p.on("dialog",choose_manual)
+    try:p.locator(".record").filter(has_text="CI destination experimental").get_by_text("Apply saved My Sound").click()
+    finally:p.remove_listener("dialog",choose_manual)
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);expect(p.locator("#slider-2")).to_have_value("1.5")
     expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ")
     p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("[data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
@@ -481,6 +484,7 @@ def owner_ui(p,ctx):
     p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
     expect(p.locator("#player-sub")).to_contain_text("muted")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()
+    go(p,"sound");expect(p.locator("#learning-status")).to_contain_text("1 draft observations");expect(p.locator("#revisions")).to_contain_text("Learned candidate")
     return {"silentSink":True,"quickFR":True,"checkedPlayback":True,"sliderRefit":True,"continuousDrag":drag,"loopAB":True,"blindExperimentalVote":True,"blindPersonalLearning":True,"tone":True,"calibrationPair":True,"smartLoop":True,"bodyAudition":True,"autoEqAudition":True,"feedback":True,"directNeutralWithoutFR":True,"noActivationRequired":True,"reloadMutedUntilImport":True,"physicalOutputValidated":False}
 
 def offline(p,ctx):
