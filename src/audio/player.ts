@@ -14,7 +14,7 @@ type Condition="A"|"B";
 type Chain=ReturnType<typeof createNativeChain>;
 type Active={source:AudioBufferSourceNode;chain:Chain;start:number;offset:number};
 const FADE=.02;
-function holdGain(p:AudioParam,now:number){
+export function holdGain(p:Pick<AudioParam,"cancelScheduledValues"|"setValueAtTime"|"value">&{cancelAndHoldAtTime?:(t:number)=>AudioParam},now:number){
  if(typeof p.cancelAndHoldAtTime==="function")p.cancelAndHoldAtTime(now);
  else{p.cancelScheduledValues(now);p.setValueAtTime(p.value,now)}
 }
@@ -210,13 +210,13 @@ export class CandidatePlayer{
     await wait(this.ctx.currentTime+.025);
     requireThat(current(),"Obsolete DSP transition");
     const now=this.ctx.currentTime,end=now+.035;
-    old.output.gain.cancelAndHoldAtTime(now);old.output.gain.linearRampToValueAtTime(0,end);
+    holdGain(old.output.gain,now);old.output.gain.linearRampToValueAtTime(0,end);
     next.output.gain.setValueAtTime(0,now);next.output.gain.linearRampToValueAtTime(this.volume*match,end);
     await wait(end);
     // Finish an already-started safe transition atomically. A newly queued
     // revision then supersedes it; a stale request never starts a new fade.
     a.source.disconnect(old.input);old.disconnect();a.chain=next;this.pendingChain=null;apply();
-    if(this.active===a){const g=a.chain.output.gain,t=this.ctx.currentTime,matchGain=this.pair?.gain[this.condition==="A"?0:1]??1,want=this.volume*matchGain;if(Math.abs(g.value-want)>1e-6){g.cancelAndHoldAtTime(t);g.linearRampToValueAtTime(want,t+FADE)}}
+    if(this.active===a){const g=a.chain.output.gain,t=this.ctx.currentTime,matchGain=this.pair?.gain[this.condition==="A"?0:1]??1,want=this.volume*matchGain;if(Math.abs(g.value-want)>1e-6){holdGain(g,t);g.linearRampToValueAtTime(want,t+FADE)}}
     this.appliedLatencyMs=performance.now()-request;
    }catch(e){
     if(this.pendingChain===next){try{a.source.disconnect(next.input)}catch{}next.disconnect();this.pendingChain=null}
