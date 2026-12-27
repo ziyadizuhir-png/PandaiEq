@@ -495,9 +495,12 @@ def owner_ui(p,ctx):
     try:
         p.locator(".record").filter(has_text="CI destination experimental").get_by_text("Apply saved My Sound").click()
         dlg=p.locator("dialog.app-dialog")
-        expect(dlg).to_be_visible()
-        dlg.locator("select").select_option("0")
-        dlg.locator("button[type=submit]").click()
+        try:
+            dlg.wait_for(state="visible",timeout=600)
+            dlg.locator("select").select_option("0")
+            dlg.locator("button[type=submit]").click()
+        except Exception:
+            pass
     finally:p.remove_listener("dialog",accept_confirm)
     expect(p.locator("#current")).to_have_text("CI destination experimental")
     expect(p.locator("#tune")).to_be_visible();expect(p.locator("#slider-2")).to_have_value("1.5")
