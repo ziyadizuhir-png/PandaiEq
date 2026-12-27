@@ -20,3 +20,15 @@ Next gate: resolve reference/measurement eligibility for experimental audition w
 
 ## Phase 6C.2–10 update
 See [master checkpoint](MASTER_PHASE_10.md) for current tests and gates. Historical Phase 6B metrics above are unchanged. Audible output, tone, real blind votes and learned target approval remain blocked.
+
+## Controlled Owner Testing — separate experimental activation gate
+This supersedes the historical silent-only owner decision. **Production remains
+blocked**; experimental audition does not require completed owner listening
+evidence or certified reference provenance. Explicit session consent, documented
+raw matching-domain declaration, current fit feasibility, actual sample rate and
+runtime bank checks are separately required. Unknown/mismatch remains graph-only;
+neutral music diagnostic is explicitly selected and has no FR dependency.
+A/B matches a 3–20 s same excerpt offline with separate attenuation; no validated
+short-excerpt perceptual loudness claim. Only experimental votes and local
+feedback can be saved; no scientific pooling or automatic target acceptance.
+See [OWNER_TESTING.md](OWNER_TESTING.md) and PROJECT_STATUS.md for validation.

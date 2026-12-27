@@ -46,3 +46,15 @@ test("Feedback journal bounded, separate and unqualified",()=>{
  const v={schema:1,at:"2026-12-27",feature:"Playback stability",outcome:"Pass",qualified:false,comment:"test",diagnostics:{sampleRate:48000,softwareChecked:true,fitFeasible:true,fitTriage:false,bands:1,rig:"5128",basis:"pilot-v1",comparison:null,state:"muted",volume:.25,physicalOutputValidated:false}} as const;
  saveOwnerFeedback(storage,v);assert.deepEqual(readOwnerFeedback(storage),[v]);assert.throws(()=>saveOwnerFeedback(storage,{...v,qualified:true} as any))
 });
+test("Calibration local preservation continues joint fit beyond global triage without relaxing it",async()=>{
+ const {makeCalibration}=await import("../src/domain/calibration.ts"),{pairedCalibration}=await import("../src/dsp/calibration-fit.ts"),{trainingGrid,validationGrid}=await import("../src/domain/target.ts");
+ const anchor=(await ownerDraftAnchor("x",r,m as any,d))!;
+ for(const fs of [44100,48000,96000]){
+  const bind={iemId:"x",measurementHash:r.curve.hash,environmentHash:anchor.environmentHash,referenceId:r.id,referenceHash:r.curve.hash,fit:"declared",seal:"ok",fs} as const;
+  const record=makeCalibration(bind,"baseline","Peak",[{lo:2400,center:3000,hi:3700,cut:-2,reseated:false},{lo:2400,center:3000,hi:3700,cut:-1.5,reseated:true}]);
+  const z=[-1,0,1.5,0,0,0] as const;
+  const p=pairedCalibration(compose(r,m as any,z,pilot,undefined,trainingGrid(),d),compose(r,m as any,z,pilot,undefined,validationGrid(),d),{fs,slots:10,mixed:false,budget:6500},record,bind);
+  assert(p.off.triage&&p.on.triage&&p.on.feasible&&p.on.filters.length<=10&&!p.preservation.conflict&&p.preservation.maxDb<=.5&&p.preservation.cutRetained);
+  console.log("Owner calibration synthetic",JSON.stringify({fs,off:p.off.filters.length,on:p.on.filters.length,localResidual:p.preservation.maxDb,centerResidual:p.preservation.centerErrorDb}))
+ }
+});

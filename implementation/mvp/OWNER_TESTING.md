@@ -1,0 +1,81 @@
+# Owner Testing Mode
+This is a private, session-scoped, experimental test build, not a release.
+It separates the **digital audio gate** from scientific and reference-provenance
+approval. The old production gate remains false. There is no automatic learning
+from these tests, no cross-rig conversion/pooling, no calibration transfer and
+no automatic target application. No user data is uploaded.
+
+## Android / Chrome local loopback
+1. Download the successful CI artifact `pandai-mvp-shell` from the exact run in
+   PROJECT_STATUS.md; extract one folder in Termux-accessible storage. The archive
+   deliberately omits restricted reference TXT bytes. Keep both authorized
+   original pilot TXT files in an accessible directory (e.g. Downloads).
+2. One-time Termux setup: `pkg install python`, then `termux-setup-storage`.
+3. In the extracted shell directory run:
+   ```sh
+   python owner-start.py --reference-dir ~/storage/downloads
+   ```
+   The script finds the exact original bytes by manifest SHA-256, not filenames.
+   Alternatively supply `--5128 /path/file.txt --711 /path/file.txt`.
+   It rejects mismatches and binds only to 127.0.0.1:4173. Once both originals
+   are installed, subsequent starts only need `python owner-start.py`.
+4. Open http://127.0.0.1:4173/ in Chrome. Install via browser menu if supported.
+   Use the same origin/port to preserve IndexedDB. Do not expose the server
+   to LAN or internet. Do not use an older cached build; close other tabs and
+   reopen, check build-info.json if necessary.
+5. For cleanup STOP and deactivate; Ctrl+C in Termux. Export My Sound/library
+   plus the separate feedback report before clearing browser site data.
+
+## Owner checklist (BM)
+- Mulakan dengan volume hardware rendah dan hentikan EQ luaran bagi mengelakkan
+  EQ bertindih. Buka Owner Testing → baca amaran → consent → Activate.
+- Import FR raw; isi nama, rig, units Hz/dB, pilih reference sepadan, tandakan
+  deklarasi fit/seal jika benar. Advanced hanya untuk bukti domain terperinci.
+  Draf keluarga rig bukan bukti fixture setara.
+- Import muzik sendiri ≤32 MB / ≤300 s (mono/stereo). Tekan Play untuk siapkan
+  actual-rate fit; tekan Play semula setelah status checked. Neutral diagnostic
+  ialah pilihan eksplisit tanpa correction. Laraskan enam slider dan semak
+  fitted/applied distinction; jika fit failed, jangan paksa.
+- Uji STOP, pause, seek, loop, bypass, DAC attach/detach, screen lock/background.
+  Jangan naikkan volume mendadak: digital cap bukan SPL. Jika senyap,
+  semak status, route, hardware volume; jangan mengejar volume tinggi.
+- Lock 3–20 s muzik. Prepare matched A/B (Original/current, previous/current,
+  calibration off/on atau Mid Body/six). A/B kekalkan excerpt; attenuation
+  sementara, offline BS.1770-based match, bukan perceptual certification.
+- Untuk blind: buat dua fit berbeza, lock loop, Prepare previous/current, dengar
+  A dan B, vote/tie/skip. Hidden repeat; tidak boleh vote jika actual banks sama.
+  Hanya owner experimental vote, tidak qualified.
+- Smart Listening: pilih control, Find suitable excerpt, accept atau manual
+  loop, jangan bertukar automatik semasa A/B. Laporkan kegunaan sebenar.
+- Calibration: confirm fit, pilih region 200–8000 Hz, stepped, warble atau
+  sweep satu oktaf terhad. Play short signal memerlukan tap setiap kali;
+  0.75 s, minimum rest 2 s, no automatic repeats. Mark suspected anomaly,
+  repeat/reseat, refine. No diagnosis, no dip boost, no equal-loudness flattening.
+  Simpan draft, Preview paired fit, pilih calibration A/B untuk music validation.
+  Jangan anggap cadangan cut disahkan sebelum listening verification.
+- WP17 Mid Body: My Sound → research, fit, Audition; Return to six. Separate
+  experimental basis; no permanent seventh control. Compare matched in Listening.
+- My Sound → save manual revision; import another native IEM with matching
+  reference; Apply saved My Sound with explicit manual consent; listen only
+  after independent fit checks. Unknown rig, compensated/mismatch/leak cases
+  remain graph-only. No automatic cross-rig use.
+- Owner Testing → pilih fungsi → Pass / Fail / Unsure + comment optional.
+  Download validation report. Review comments before sharing. No audio,
+  FR, music hashes, or IEM names in diagnostic report. The feedback journal is
+  separate from IndexedDB My Sound and from scientifically qualified observations.
+
+## Digital safeguards
+Actual context 44.1/48/96 kHz only; quantized ≤10 RBJ PEQ, stable poles,
+S=1 shelves, optimizer feasibility/deep-dip protection. Every owner bank is checked
+against native response (≤0.1 dB, ≤0.02 rad) and canonical impulse (≤1e-4 PCM)
+plus bounded sample gain and rendered stress proxy.
+The combined L1 impulse bound constrains input-normalized sample magnitude to
+≤−18 dBFS before capped owner volume and comparison attenuation. Native chain
+starts muted, 20 ms fade-down before disconnection and fade-in; no simultaneous
+two-bank overlap. Volume defaults 25%, capped 50%. Tones cap 0.02 before volume,
+raised-cosine edge ramps, cutoff/rest and persistent STOP. True peak proxy is not
+a complete DAC reconstruction certificate; no SPL or acoustic safety claim.
+Supported browser sink/device/state/visibility/pagehide events mute; route
+events invalidate the bank. Some hardware changes are not surfaced by mobile
+browsers, so physical-device validation remains necessary. No automatic audible
+resume after interruption or reload. No hardware export validation.

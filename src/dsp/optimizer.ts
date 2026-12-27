@@ -1,7 +1,7 @@
 import {coefficients,magnitudePhase,quantize,headroom,requireThat,response} from "./biquad.ts";
 import type {Filter} from "./biquad.ts";
 import type {Sample} from "../domain/target.ts";
-export type FitOptions={fs:number;slots:number;mixed:boolean;budget:number};
+export type FitOptions={fs:number;slots:number;mixed:boolean;budget:number;localGoal?:{lo:number;hi:number;expected:readonly number[];thresholdDb:number}};
 export type Metrics={wrms:number;rms:number;max:number;maxHz:number;maxLt8k:number|null;maxUpper:number|null;spill:number|null;dipViolation:number;boundary:number;regions:{lo:number;hi:number}[]};
 const clamp=(x:number,l:number,h:number)=>Math.max(l,Math.min(h,x));
 export function metrics(bank:readonly Filter[],rows:readonly Sample[],fs:number):Metrics{
@@ -27,15 +27,19 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
  let evals=0,termination:FitResult["termination"]="tolerance";
  const atom=(k:Filter)=>{const a=coefficients(k,fs);return f.map(x=>magnitudePhase(a,x,fs)[0])};
  const objective=(e:number[],bank:Filter[])=>e.reduce((s,v,i)=>s+w[i]*v*v,0)+.025**2*bank.reduce((s,k)=>s+k.g*k.g,0);
- let bank:Filter[]=[],cur=f.map(()=>0);let best:FitResult|null=null;
+ let bank:Filter[]=[],cur=f.map(()=>0);let best:FitResult|null=null,bestGoal=Infinity;
+ const goal=o.localGoal,goalRows=goal?dense.map((r,i)=>({r,i})).filter(({r})=>r.f>=goal.lo&&r.f<=goal.hi):[];
+ if(goal)requireThat(goalRows.length>0&&goal.expected.length===dense.length&&goal.expected.every(Number.isFinite)&&Number.isFinite(goal.thresholdDb)&&goal.thresholdDb>0,"Invalid local residual goal");
+ const goalError=(bank:readonly Filter[])=>goal?Math.max(...response(bank,goalRows.map(({r})=>r.f),fs).map((v,i)=>Math.abs(v-goal.expected[goalRows[i].i]))):0;
  const consider=()=>{
   const q=bank.map(quantize),m=metrics(q,dense,fs),hr=headroom(q,fs);
   const feasible=m.dipViolation<=1e-8&&hr.poleRadius<1&&hr.preampDb>=-40;
   const triage=feasible&&m.wrms<=.5&&(m.maxLt8k??Infinity)<=2;
   const v:FitResult={filters:q,metrics:m,headroom:hr,evaluations:evals,runtimeMs:0,termination,feasible,triage,status:"draft",reason:triage?"Numerical triage only; no hardware/audio approval":feasible?"Residual exceeds provisional gate":"Unsafe or forbidden correction"};
-  const score=(x:FitResult)=>[x.feasible?0:1,x.triage?0:1,x.metrics.maxLt8k??x.metrics.max,x.metrics.wrms,x.filters.length];
-  if(!best||score(v).some((x,i)=>x<score(best!)[i]&&score(v).slice(0,i).every((v,j)=>v===score(best!)[j])))best=v;
-  return triage;
+  const local=goalError(q),score=(x:FitResult,e:number)=>[x.feasible?0:1,x.triage?0:1,...(goal?[e<=goal.thresholdDb?0:1,e]:[]),x.metrics.maxLt8k??x.metrics.max,x.metrics.wrms,x.filters.length];
+  const a=score(v,local),b=best?score(best,bestGoal):null;
+  if(!b||a.some((x,i)=>x<b[i]&&a.slice(0,i).every((v,j)=>v===b[j]))){best=v;bestGoal=local}
+  return triage&&(!goal||local<=goal.thresholdDb);
  };
  if(rows.every(r=>Math.abs(r.desired)<1e-10)&&dense.every(r=>Math.abs(r.desired)<1e-10))termination="identity";
  consider();
@@ -43,7 +47,7 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
   // Triage is a residual screen, not evidence of realizing a small adjustment.
   // Even when the empty bank passes, try one bounded greedy refinement.
   // The quantized feasible candidate must actually improve the objective.
-  const emptyPassed=(best as unknown as FitResult).triage;
+  const emptyPassed=!goal&&(best as unknown as FitResult).triage;
   // Greedy projection over fixed candidate bank. No physical filter quotas.
   const shapes:Filter[]=[];for(let i=0;i<55;i++){const fc=25*(Math.min(16000,hi)/25)**(i/54);
    for(const q of [.45,1,3,7])shapes.push({kind:"PK",fc,q,g:1});

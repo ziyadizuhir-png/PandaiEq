@@ -14,7 +14,10 @@ export function pairedCalibration(rows:readonly Sample[],dense:readonly Sample[]
  // Equal λ=1 pilot support penalty. Original dense target remains the
  // evaluation metric (including forbidden boost check and spill).
  const weighted=onRows.map((x,i)=>{const lambda=support(x.f)?1:0;return {...x,desired:(x.weight*x.desired+lambda*(baseline[i]+c[i]))/(x.weight+lambda),weight:x.weight+lambda}});
- const on=r.shape?fit(weighted,onDense,o):off;
+ const localExpected=response(off.filters,dense.map(x=>x.f),o.fs).map((v,i)=>v+cd[i]);
+ // Continue joint bounded refinement if global triage passed but the local
+ // constraint is not realized. Existing feasibility and global triage stay unchanged.
+ const on=r.shape?fit(weighted,onDense,{...o,localGoal:{lo,hi,expected:localExpected,thresholdDb:.5}}):off;
  const a=response(off.filters,dense.map(x=>x.f),o.fs),b=response(on.filters,dense.map(x=>x.f),o.fs);
  let max=0,sum=0,n=0,cutRetained=true,minDeltaDb=0,minHz=r.observations[0].center;
  dense.forEach((x,i)=>{if(r.shape&&x.f>=lo/2**(1/6)&&x.f<=hi*2**(1/6)&&b[i]-a[i]<minDeltaDb){minDeltaDb=b[i]-a[i];minHz=x.f}if(support(x.f)){const e=b[i]-a[i]-cd[i];max=Math.max(max,Math.abs(e));sum+=e*e;n++;if(cd[i]<-.5&&b[i]-a[i]>=0)cutRetained=false}});

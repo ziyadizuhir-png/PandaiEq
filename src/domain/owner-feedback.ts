@@ -1,7 +1,7 @@
 // Deliberately separate journal, never loaded into the qualified estimator.
 export const feedbackFeatures=["Playback stability","EQ changes","A/B preference","Calibration repeatability","Smart Listening usefulness","Six versus seven controls","Cross-IEM preference consistency","Auto EQ result","Bug / usability"] as const;
 export type FeedbackFeature=typeof feedbackFeatures[number];
-export type OwnerFeedback={schema:1;at:string;feature:FeedbackFeature;outcome:"Pass"|"Fail"|"Unsure";comment:string;qualified:false;diagnostics:{sampleRate:number|null;softwareChecked:boolean;fitFeasible:boolean|null;fitTriage:boolean|null;bands:number|null;rig:string|null;basis:string;comparison:string|null;state:string;volume:number|null;physicalOutputValidated:false};vote?:{vote:string;confidence:string;repeat:boolean}};
+export type OwnerFeedback={schema:1;at:string;feature:FeedbackFeature;outcome:"Pass"|"Fail"|"Unsure";comment:string;qualified:false;diagnostics:{sampleRate:number|null;softwareChecked:boolean;fitFeasible:boolean|null;fitTriage:boolean|null;bands:number|null;rig:string|null;basis:string;comparison:string|null;state:string;volume:number|null;physicalOutputValidated:false};vote?:{vote:string;confidence:string;repeat:boolean;trialId?:string;repeatOf?:string|null;chosen?:"previous"|"current"|"tie"|"skip"}};
 export function readOwnerFeedback(storage:Storage):OwnerFeedback[]{
  try{const v=JSON.parse(storage.getItem("pandai-owner-feedback-v1")??"[]");return Array.isArray(v)?v.filter(x=>x?.schema===1&&x.qualified===false&&feedbackFeatures.includes(x.feature)&&["Pass","Fail","Unsure"].includes(x.outcome)&&typeof x.comment==="string").slice(-500):[]}catch{return []}
 }

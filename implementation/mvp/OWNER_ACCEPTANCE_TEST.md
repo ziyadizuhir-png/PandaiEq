@@ -45,3 +45,10 @@ Names can differ, exact SHA-256 must match manifest; script copies only verified
 - Research Mid Body: 0, +1.5, -1.5 dB, fit dan periksa residual, save/delete/export revision. Enam slider produksi mesti tidak berubah. 
 - Offline reopen; semak library/fit/export dan UI small screen. Simpan diagnostic JSON, versi Chrome/Android dan masalah; jangan kongsi muzik. 
 - **Selepas gates sahaja:** randomized visible tuning order six vs Body, blind matched final targets, hidden repeats, pelbagai IEM dan sesi/reseat, naturalness/preference ratings, fatigue, duration/reversals, held-out IEM. C optimized six not implemented; see WP17 owner.md. Actual owner output, route, safe transitions and reference rights must be established first. Do not proceed to Phase 11.
+
+## Owner Testing Mode — supersedes the historic silent-only instructions
+The owner has explicitly authorized session-scoped audible testing, distinct
+from production and scientific approval. Follow [OWNER_TESTING.md](OWNER_TESTING.md)
+for the current local installation, activation, safety, listening and feedback checklist.
+The current build/CI identity is in PROJECT_STATUS.md. Earlier artifact and silent
+instructions above are historical; do not use them for the audible test.

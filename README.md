@@ -157,3 +157,11 @@ npm test
 npm run dev
 ~~~
 Open http://127.0.0.1:4173/. The root app adopts the Phase 4 smartphone layout. Import FR and explicitly supply measurement environment and review; unknown or incompatible data are graph-only. Save manual preferences, generate experimental rig-specific drafts, export targets and local backup. Chromium browser numerical DSP, UI, IndexedDB and offline tests have executed; owner destination, reference eligibility and acoustic/hardware safety gates remain blocked. No audio output, calibration tones, automatic conversion, Smart Listening or automatic preference learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP documentation](implementation/mvp/README.md).
+
+## Owner Testing Mode (private experimental build)
+The development branch now provides explicit session-scoped Owner Testing,
+with actual-rate runtime native DSP checks, conservative digital headroom,
+persistent STOP, manual A/B and local feedback. Production, hardware/SPL
+certification, automatic cross-rig transfer and qualified preference learning
+remain gated. See [owner testing instructions](implementation/mvp/OWNER_TESTING.md)
+and [current validation / build identity](PROJECT_STATUS.md). No public deployment.
