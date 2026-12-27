@@ -1,0 +1,3 @@
+# Separate executable UI prototype
+From repository root run **node design/prototype/build.mjs** then **node scripts/serve.mjs**. Open http://127.0.0.1:4173/design/prototype/index.html. Node ≥24; no npm install. Original core at /.
+My Sound can change rig-specific reference without FR. Tune edits actual target; graph expands, numeric value opens precision panel. Import reviewed compatible FR for real offline worker fit. Session IEM lists memory only; target snapshot via existing IndexedDB, JSON backup. Listening and Sweep Test SILENT simulation (file name only). No audio rendering, ranking, hardware preset or automatic transfer. Browser runtime pending.
