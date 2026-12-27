@@ -3,7 +3,7 @@ import {requireThat,response} from "./biquad.ts";
 import type {Filter} from "./biquad.ts";
 import {shoulders} from "../domain/calibration.ts";
 export const FFT=4096,HOP=1024,PIPELINE="hann4096-hop1024-contained-v1";
-export const controls=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air","Calibration check"] as const;
+export const controls=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air","Calibration check","Mid Body"] as const;
 export type Control=typeof controls[number];
 type Second={power:Float32Array;rms:number;peak:number;clipped:boolean};
 type Window={start:number;duration:number;seam:number;crest:number};
@@ -55,8 +55,8 @@ function regionMasks(control:Control,hz:Float64Array,fs:number,bracket?:{lo:numb
   const v=[bracket.lo,bracket.center,bracket.hi];
   pred=v.map((c,i)=>f=>f>=Math.max(c/2**(1/12),i?Math.sqrt(v[i-1]*c):0)&&f<Math.min(c*2**(1/12),i<2?Math.sqrt(c*v[i+1]):Infinity))
  }else{
-  requireThat(["Warmth","Vocals","Clarity"].includes(control),"Unknown control");
-  const fc=control==="Warmth"?300:control==="Vocals"?2000:5000,[l,h]=shoulders(fc,control==="Clarity"?1:.8,fs);
+  requireThat(["Warmth","Vocals","Clarity","Mid Body"].includes(control),"Unknown control");
+  const fc=control==="Warmth"?300:control==="Vocals"?2000:control==="Mid Body"?800:5000,[l,h]=shoulders(fc,control==="Clarity"||control==="Mid Body"?1:.8,fs);
   pred=[f=>f>=l&&f<=h,f=>f<l||f>h];
  }
  return pred.map(f=>Uint8Array.from(hz,x=>f(x)?1:0));

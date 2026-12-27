@@ -1,0 +1,53 @@
+// WP17 Option B: immutable pilot-v1 evidence, equal device weight.
+// No production caller can qualify listening until a trusted runtime gate exists.
+import {freeze,sha} from "./fr.ts";
+import {initial,pilot,preference,ranges,targetGrid,validateControls} from "./target.ts";
+import type {Six} from "./target.ts";
+import type {Reference} from "./registry.ts";
+import type {Anchor} from "./environment.ts";
+import {equalAnchor} from "./environment.ts";
+import type {RealizedFit} from "./realization.ts";
+import {requireThat} from "../dsp/biquad.ts";
+const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+export type Observation=Readonly<{schema:1;id:string;at:string;profileRevision:string|null;basisVersion:"pilot-v1";anchor:Anchor;deviceGroup:string;unitId:string;measurementHash:string;controls:Six;derived:number[];fitIdentity:string;bankHash:string;calibrationBinding:string|null;excerptHash:string|null;consent:boolean;comparison:null|{trialId:string;vote:"A"|"B"|"tie"|"skip";repeat:boolean};confidence:"unknown"|"low"|"medium"|"high";repeatability:"unknown"|"consistent"|"inconsistent";uncertainty:"unknown";qualified:false;digest:string}>;
+export async function draftObservation(ref:Reference,z:Six,fit:RealizedFit,details:{profileRevision:string|null;deviceGroup:string;unitId:string;excerptHash:string|null;consent:boolean}):Promise<Observation>{
+ validateControls(z,pilot);
+ requireThat(fit.basisVersion===pilot.version&&fit.triage&&fit.feasible&&fit.calibrationBinding===null&&fit.anchor.referenceId===ref.id&&fit.anchor.referenceHash===ref.curve.hash,"Only compatible uncalibrated pilot fit");
+ const v={schema:1 as const,id:crypto.randomUUID(),at:new Date().toISOString(),...details,basisVersion:"pilot-v1" as const,anchor:fit.anchor,measurementHash:fit.measurementHash,controls:[...z] as unknown as Six,derived:preference(ref,z,pilot,targetGrid),fitIdentity:fit.identity,bankHash:fit.bankHash,calibrationBinding:null,comparison:null,confidence:"unknown" as const,repeatability:"unknown" as const,uncertainty:"unknown" as const,qualified:false as const};
+ return freeze({...v,digest:await sha(JSON.stringify(v))});
+}
+export async function restoreObservation(raw:any,refs:readonly Reference[]):Promise<Observation>{
+ requireThat(raw?.schema===1&&typeof raw.id==="string"&&Number.isFinite(Date.parse(raw.at))&&raw.basisVersion==="pilot-v1"&&raw.qualified===false&&typeof raw.consent==="boolean"&&raw.calibrationBinding===null&&raw.comparison===null&&raw.confidence==="unknown"&&raw.repeatability==="unknown"&&raw.uncertainty==="unknown"&&typeof raw.deviceGroup==="string"&&raw.deviceGroup.trim()&&typeof raw.unitId==="string"&&raw.unitId.trim()&&[raw.anchor?.environmentHash,raw.anchor?.referenceHash,raw.measurementHash,raw.fitIdentity,raw.bankHash].every(hash)&&(raw.excerptHash===null||hash(raw.excerptHash))&&(raw.profileRevision===null||typeof raw.profileRevision==="string"),"Invalid or unqualified observation");
+ const ref=refs.find(r=>r.id===raw.anchor.referenceId&&r.curve.hash===raw.anchor.referenceHash);requireThat(ref,"Reference mismatch");
+ validateControls(raw.controls,pilot);
+ requireThat(JSON.stringify(preference(ref,raw.controls,pilot,targetGrid))===JSON.stringify(raw.derived),"Preference response mismatch");
+ const {digest,...data}=raw;requireThat(await sha(JSON.stringify(data))===digest,"Observation integrity mismatch");
+ return freeze(raw);
+}
+// Separate computation contract. Only a future trusted runtime qualification
+// path may supply owner evidence. Imported snapshots and manual notes never do.
+export type QualifiedSample={id:string;at:string;anchor:Anchor;basisVersion:string;deviceGroup:string;unitId:string;controls:Six;consent:true;qualification:"synthetic"|"runtime-owner";repeatable:boolean;contaminated:boolean};
+const med=(a:number[])=>{const b=a.slice().sort((x,y)=>x-y),n=b.length;return (b[(n-1)>>1]+b[n>>1])/2};
+const componentMedian=(v:readonly Six[])=>initial.map((_,i)=>med(v.map(z=>z[i]))) as unknown as Six;
+const snap=(z:Six)=>z.map((v,i)=>Math.max(ranges[i][0],Math.min(ranges[i][1],Math.round(v*(i===0?10:2))/(i===0?10:2)))) as unknown as Six;
+const rms=(a:number[],b:number[])=>Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0)/a.length);
+export function estimatePreference(ref:Reference,anchor:Anchor,samples:readonly QualifiedSample[],mode:"synthetic"|"runtime-owner"="synthetic"){
+ requireThat(ref.id===anchor.referenceId&&ref.curve.hash===anchor.referenceHash,"Reference mismatch");
+ const eligible=samples.filter(v=>v.qualification===mode&&v.basisVersion==="pilot-v1"&&equalAnchor(v.anchor,anchor)&&v.consent===true&&v.repeatable&&!v.contaminated);
+ requireThat(new Set(eligible.map(x=>x.id)).size===eligible.length,"Duplicate evidence");
+ for(const v of eligible){validateControls(v.controls,pilot);requireThat(v.deviceGroup.trim()&&v.unitId.trim()&&Number.isFinite(Date.parse(v.at)),"Invalid evidence")}
+ const groups=new Map<string,QualifiedSample[]>();for(const v of eligible){const list=groups.get(v.deviceGroup)??[];list.push(v);groups.set(v.deviceGroup,list)}
+ if(!groups.size)return freeze({status:"insufficient" as const,candidate:null,groups:0,count:0,autoApply:false as const});
+ const centers=[...groups].map(([device,records])=>({device,z:componentMedian(records.map(x=>x.controls)),records:records.slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))}));
+ const z=snap(componentMedian(centers.map(x=>x.z))),p=preference(ref,z,pilot,targetGrid);
+ const dispersion=initial.map((_,i)=>med(centers.map(x=>Math.abs(x.z[i]-z[i]))));
+ const byDevice=centers.map(c=>{
+  const cp=preference(ref,c.z,pilot,targetGrid),within=c.records.map(v=>rms(preference(ref,v.controls,pilot,targetGrid),cp));
+  const others=centers.filter(v=>v!==c),loo=others.length?rms(cp,preference(ref,snap(componentMedian(others.map(x=>x.z))),pilot,targetGrid)):null;
+  const half=Math.floor(c.records.length/2),drift=half?rms(preference(ref,componentMedian(c.records.slice(0,half).map(x=>x.controls)),pilot,targetGrid),preference(ref,componentMedian(c.records.slice(half).map(x=>x.controls)),pilot,targetGrid)):null;
+  return {device:c.device,n:c.records.length,withinMedianDb:med(within),looDb:loo,driftDb:drift,betweenDb:rms(cp,p)};
+ });
+ // Descriptive flags only; no deletion or validated universal thresholds.
+ const review=byDevice.filter(x=>(x.looDb??0)>1||(x.driftDb??0)>1).map(x=>x.device);
+ return freeze({status:"candidate-only" as const,candidate:z,preference:p,groups:groups.size,count:eligible.length,dispersion,byDevice,review,excluded:samples.length-eligible.length,thresholdNote:"1 dB descriptive review flag, not perceptual acceptance",mode,autoApply:false as const,transferValidated:false as const});
+}

@@ -32,7 +32,7 @@ export class CandidatePlayer{
  private readonly referenceEligible:boolean;
  private pauseOnHidden=()=>{if(document.hidden)this.stop("Backgrounded")};
  private pageExit=()=>this.stop("Page exit");
- private route=()=>{this.stop("Audio route changed · re-fit required");this.revision=-1;this.fitIdentity=null;this.pair=null};
+ private route=()=>{this.invalidateFit("Audio route changed · re-fit required")};
  private stateChange=()=>{if(this.ctx.state!=="running")this.stop("Audio context interrupted")};
  private constructor(ctx:AudioContext,silent:boolean,referenceEligible=false){
   requireThat(supportedRates.some(x=>x===ctx.sampleRate),"Unsupported actual sample rate");
@@ -73,7 +73,7 @@ export class CandidatePlayer{
  stop(reason="STOP"){
   this.generation++;this.busy=false;this.detach();this.cursor=this.bounds?this.bounds.lo/this.sampleRate:0;this.reason=reason;
  }
- invalidateFit(reason="Fit changed · muted"){this.stop(reason);this.revision=-1;this.fitIdentity=null;this.pair=null;this.comparisonBank=null}
+ invalidateFit(reason="Fit changed · muted"){this.stop(reason);this.revision=-1;this.fitIdentity=null;this.pair=null;this.comparisonBank=null;this.condition="B"}
  loadBuffer(b:AudioBuffer){
   requireThat(!this.closed&&b.sampleRate===this.sampleRate&&b.length>0&&b.duration<=300&&b.numberOfChannels>=1&&b.numberOfChannels<=2,"Invalid audio buffer/sample rate");
   for(let c=0;c<b.numberOfChannels;c++)requireThat(b.getChannelData(c).every(v=>Number.isFinite(v)&&Math.abs(v)<=1),"PCM outside certified input domain");

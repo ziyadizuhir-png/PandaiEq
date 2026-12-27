@@ -39,7 +39,11 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
  };
  if(rows.every(r=>Math.abs(r.desired)<1e-10)&&dense.every(r=>Math.abs(r.desired)<1e-10))termination="identity";
  consider();
- if(termination!=="identity"&&slots>0&&!(best as unknown as FitResult).triage){
+ if(termination!=="identity"&&slots>0&&budget>0){
+  // Triage is a residual screen, not evidence of realizing a small adjustment.
+  // Even when the empty bank passes, try one bounded greedy refinement.
+  // The quantized feasible candidate must actually improve the objective.
+  const emptyPassed=(best as unknown as FitResult).triage;
   // Greedy projection over fixed candidate bank. No physical filter quotas.
   const shapes:Filter[]=[];for(let i=0;i<55;i++){const fc=25*(Math.min(16000,hi)/25)**(i/54);
    for(const q of [.45,1,3,7])shapes.push({kind:"PK",fc,q,g:1});
@@ -74,6 +78,16 @@ export function fit(rows:readonly Sample[],dense:readonly Sample[],o:FitOptions)
     if(!changed)steps=steps.map(x=>x/2);
    }
    termination=evals>=stageLimit||Math.max(...steps)>0.015?"budget":"tolerance";
+   if(emptyPassed){
+    // Retain the zero-bank baseline unless the dense, quantized candidate
+    // improves weighted error and passes the original safety/triage gates.
+    const previous=best as unknown as FitResult;
+    const q=bank.map(quantize),m=metrics(q,dense,fs),hr=headroom(q,fs);
+    if(m.dipViolation<=1e-8&&hr.poleRadius<1&&hr.preampDb>=-40&&m.wrms<=.5&&(m.maxLt8k??Infinity)<=2&&m.wrms<previous.metrics.wrms-1e-6){
+      best={filters:q,metrics:m,headroom:hr,evaluations:evals,runtimeMs:0,termination,feasible:true,triage:true,status:"draft",reason:"Numerical triage; small-delta refinement; no hardware/audio approval"};
+    }
+    break;
+   }
    if(consider())break;
   }
  }
