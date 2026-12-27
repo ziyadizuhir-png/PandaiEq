@@ -1,7 +1,7 @@
 # Personal listening & local feedback
 The ordinary Tune and Listening screens offer direct personal listening without activation; this is an experimental build, not a scientifically qualified production release. The static shell may be served on HTTPS without distributing pilot curves or owner data.
 It separates the **digital audio gate** from scientific and reference-provenance
-approval. The old production gate remains false. There is no automatic learning
+approval. Normal audio and neutral playback are enabled independently of scientific qualification. There is no automatic learning
 from these tests, no cross-rig conversion/pooling, no calibration transfer and
 no automatic target application. No user data is uploaded.
 

@@ -21,4 +21,6 @@ export async function decodeFile(file:File){
  if(peak>1)for(let c=0;c<audio.numberOfChannels;c++){const x=audio.getChannelData(c);for(let i=0;i<x.length;i++)x[i]/=peak}
  return audio;
 }
-export function verifyAudioGate(){return {enabled:false,neutralEnabled:false,physicalOutputValidated:false,reason:"Native browser DSP tested. Production eligibility is locked; session-scoped Owner Testing has separate runtime digital checks. Physical output and acoustic exposure remain unvalidated."}}
+// Feature availability, not a certificate for a device, a filter bank or a listening trial.
+// The actual live player still requires a checked bank, rate and explicit Play/Start.
+export function verifyAudioGate(){return {enabled:true,neutralEnabled:true,runtimeChecksRequired:true,scientificQualificationEnabled:false,physicalOutputValidated:false,reason:"Audio available for normal listening. Actual-rate DSP and headroom checks run before output. Physical/acoustic validation is separate."} as const}

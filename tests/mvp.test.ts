@@ -32,5 +32,5 @@ test("manual projection consent and no calibration, conversion or automatic appl
  assert.equal(x.autoApply,false);assert.equal(x.calibration,null);
  assert.equal(x.txt.trim().split("\n").length,targetGrid.length);
  assert.deepEqual(x.controls,p.controls);assert.equal(x.destination.referenceHash,q.curve.hash);
- assert.equal(verifyAudioGate().enabled,false);
+ assert.equal(verifyAudioGate().enabled,true);assert.equal(verifyAudioGate().scientificQualificationEnabled,false);
 });

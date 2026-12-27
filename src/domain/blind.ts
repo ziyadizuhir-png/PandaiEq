@@ -16,7 +16,7 @@ export async function prepareTrial(a:RealizedFit,b:RealizedFit,excerptHash:strin
 export function finishTrial(t:Trial,vote:Vote,confidence:"low"|"medium"|"high",runtime:{mode?:"synthetic"|"owner";eligible:boolean;trialId:string;excerptHash:string;matchHash:string;heard:readonly string[];currentPair:readonly string[]}){
  requireThat(["A","B","tie","skip"].includes(vote)&&["low","medium","high"].includes(confidence),"Invalid vote");
  if(vote==="skip")return freeze({trialId:t.id,vote,selected:null,qualified:false as const});
- requireThat((runtime.mode==="synthetic"||verifyAudioGate().enabled)&&runtime.eligible&&runtime.trialId===t.id&&runtime.excerptHash===t.excerptHash&&runtime.matchHash===t.matchHash&&t.pair.every(x=>runtime.currentPair.includes(x)&&runtime.heard.includes(x)),"Blind listening gates or identity unresolved");
+ requireThat((runtime.mode==="synthetic"||verifyAudioGate().scientificQualificationEnabled)&&runtime.eligible&&runtime.trialId===t.id&&runtime.excerptHash===t.excerptHash&&runtime.matchHash===t.matchHash&&t.pair.every(x=>runtime.currentPair.includes(x)&&runtime.heard.includes(x)),"Blind listening gates or identity unresolved");
  return freeze({trialId:t.id,vote,selected:vote==="tie"?null:t.ordered[vote==="A"?0:1],confidence,repeatOf:t.repeatOf,qualification:runtime.mode==="synthetic"?"synthetic":"runtime-owner",qualified:runtime.mode!=="synthetic"});
 }
 

@@ -1,3 +1,6 @@
+## Audio availability clarification
+Normal audio and neutral playback are enabled. Actual runtime DSP checks remain mandatory; scientific preference qualification and physical/acoustic validation remain independent. No static production-locked flag controls ordinary Play. Historical results below describe their own checkpoints.
+
 ## Direct listening update
 Normal Play/Start no longer requires Owner Testing activation. Runtime audio checks and explicit playback remain mandatory; scientific and physical qualification have not been changed. FR raw matching selected rig/reference uses an item-scoped draft; unknown/incompatible stays graph-only. New browser regression checks absence of activation screen, no autoplay, one-tap checked playback/neutral playback, STOP and feedback persistence. See current Actions for executed results; historical gate records below describe their own checkpoints.
 

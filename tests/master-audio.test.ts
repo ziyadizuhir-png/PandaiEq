@@ -17,5 +17,5 @@ test("actual fitted loudness matching, short abstention and proxy status",()=>{
  const v=compareFitted([x],fs,0,3,[[],[{kind:"PK",fc:997,q:1,g:3}]]);
  assert(v.eligible&&v.gain.every(g=>g<=1)&&v.residual<=.1);assert(!v.authorized&&!v.perceptualValidated);
  assert.throws(()=>compareFitted([x],fs,0,1,[[],[]]));
- const peak=intersampleProxy(Float32Array.of(0,1,1,0),fs);assert(peak.proxyPeak>=peak.samplePeak&&!peak.certified);assert(!verifyAudioGate().neutralEnabled)
+ const peak=intersampleProxy(Float32Array.of(0,1,1,0),fs);assert(peak.proxyPeak>=peak.samplePeak&&!peak.certified);assert(verifyAudioGate().neutralEnabled&&verifyAudioGate().runtimeChecksRequired&&!verifyAudioGate().physicalOutputValidated)
 });

@@ -8,7 +8,7 @@ test("candidate bank rejects unsupported rate, slope, and >10 bands",()=>{
  assert.throws(()=>validateNativeBank([f],32000));
  assert.throws(()=>validateNativeBank([{kind:"LS",fc:100,g:3,s:.7}],48000));
  assert.throws(()=>validateNativeBank(Array(11).fill(f),48000));
- assert.throws(()=>assertPlaybackAllowed(true));assert.throws(()=>assertPlaybackAllowed(false));
+ assert.doesNotThrow(()=>assertPlaybackAllowed(true));assert.throws(()=>assertPlaybackAllowed(false));
 });
 test("bounded-input candidate sample gain, high combined gain and noncertification",()=>{
  for(const fs of [44100,48000,96000]){

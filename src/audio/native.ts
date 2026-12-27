@@ -1,5 +1,4 @@
-// Candidate shared native processing graph. Only OfflineAudioContext may use its
-// destination until the separate playback safety and provenance gates are approved.
+// Shared native graph for offline probes and runtime-checked live playback.
 import {coefficients,headroom,quantize,requireThat} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
 import {verifyAudioGate} from "./offline.ts";
@@ -99,8 +98,8 @@ export async function renderNativeOffline(channels:readonly Float32Array[],bank:
  return {out,plan};
 }
 
-// Public entry factory stays fail-closed. No AudioContext is created by app
-// until the applicable gates and per-IEM eligibility pass. No test override.
+// EQ request admission only. A compatible reference admits fitting, not output.
+// The live player still checks the actual context, quantized bank and playback identity.
 export function assertPlaybackAllowed(referenceEligible:boolean){
- requireThat(verifyAudioGate().enabled&&referenceEligible===true,"Playback blocked: safety and reference eligibility required");
+ requireThat(verifyAudioGate().enabled&&referenceEligible===true,"EQ request requires a compatible reference");
 }

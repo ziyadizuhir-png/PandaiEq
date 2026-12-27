@@ -1,4 +1,4 @@
-// Real-time candidate. The normal entry point remains fail-closed.
+// Real-time playback. Runtime checks fail closed; no separate activation mode.
 // CI may test a real AudioContext only with a positively identified silent sink.
 import {requireThat} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
@@ -8,6 +8,7 @@ import {candidateGain,createNativeChain,loopSlice,supportedRates,validateLoop} f
 
 import {assertOwnerSession,ownerTestingActive,verifyOwnerBank,normalizePCM,OWNER_VOLUME_MAX,OWNER_VOLUME_DEFAULT} from "./owner.ts";
 import type {OwnerSession} from "./owner.ts";
+import {verifyAudioGate} from "./offline.ts";
 import {stimulus,logSweep,sweepFrequency} from "./stimulus.ts";
 type Condition="A"|"B";
 type Chain=ReturnType<typeof createNativeChain>;
@@ -45,7 +46,7 @@ export class CandidatePlayer{
  private restUntil=0;
  private decodedScale=1;
  private contextEpoch=0;
- private authorized(){if(this.session)assertOwnerSession(this.session)}
+ private authorized(){if(this.session){requireThat(verifyAudioGate().enabled,"Audio unavailable");assertOwnerSession(this.session)}}
  private get ownerMode(){return this.session!==null}
  get buffer(){return this.track}
  get preparedIdentity(){return this.fitIdentity}
@@ -64,7 +65,7 @@ export class CandidatePlayer{
   document.addEventListener("visibilitychange",this.pauseOnHidden);window.addEventListener("pagehide",this.pageExit);
  }
  static owner(session:OwnerSession){
-  assertOwnerSession(session);
+  requireThat(verifyAudioGate().enabled,"Audio unavailable");assertOwnerSession(session);
   requireThat(!document.hidden,"Foreground required");
   const ctx=new AudioContext();
   try{return new CandidatePlayer(ctx,false,session)}
@@ -145,7 +146,7 @@ export class CandidatePlayer{
   chain.output.gain.linearRampToValueAtTime(this.volume*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE);
   const active={source,chain,start:now,offset};this.active=active;
   source.onended=()=>{if(this.active===active){this.cursor=this.track?.duration??0;this.detach();this.reason="Ended, muted"}};
-  try{source.start(now,Math.max(0,offsetInClip));this.starts++;this.reason=this.silent?"Silent candidate active":"Owner experimental EQ active"}catch(e){this.stop("Start failed");throw e}
+  try{source.start(now,Math.max(0,offsetInClip));this.starts++;this.reason=this.silent?"Silent candidate active":"EQ active"}catch(e){this.stop("Start failed");throw e}
  }
  async play(){
   this.authorized();requireThat(!this.closed&&this.track&&!this.busy&&!this.tone,"No ready track");
@@ -295,7 +296,7 @@ export class CandidatePlayer{
   requireThat(this.track&&this.bounds&&!this.active&&!this.busy,"Pause and select a loop first");
   const channels=Array.from({length:this.track.numberOfChannels},(_,i)=>this.track!.getChannelData(i));
   const pair=compareLoop(channels,this.sampleRate,this.bounds.lo/this.sampleRate,this.bounds.hi/this.sampleRate,this.bank);
-  // Diagnostic only. Physical owner A/B remains locked pending validated perceptual method.
+  // Diagnostic-only path; ordinary listening uses checked matched comparison.
   requireThat(this.silent&&!this.ownerMode,"Use owner matched comparison");this.pair=pair;return pair;
  }
  async prepareFittedComparison(other:FitResult,identity:string,expected:string){

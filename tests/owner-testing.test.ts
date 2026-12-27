@@ -14,9 +14,9 @@ import {saveOwnerFeedback,readOwnerFeedback} from "../src/domain/owner-feedback.
 const refs=await loadRegistry(p=>readFile(p,"utf8")),r=refs[0];
 const m={curve:r.curve,rig:{family:r.family,representation:"raw",fixture:"",calibration:"",baselineHash:null,transformHistory:""},model:"test",source:"local",channel:"linked",seal:"ok",fit:"declared",uncertainty:[]} as const;
 const d={schema:1,family:r.family,raw:true,referenceHash:r.curve.hash,assumption:"owner-declared-compatible"} as const;
-test("Owner session explicitly activated, nonserializable and revocable; production gate stays locked",()=>{
+test("Owner session explicitly activated, nonserializable and revocable; audio available independently of scientific qualification",()=>{
  assert.throws(()=>activateOwnerTesting(false));const s=activateOwnerTesting(true);
- assert(ownerTestingActive(s));assert(!ownerTestingActive({...s}));revokeOwnerTesting(s);assert(!ownerTestingActive(s));assert(!verifyAudioGate().enabled)
+ assert(ownerTestingActive(s));assert(!ownerTestingActive({...s}));revokeOwnerTesting(s);assert(!ownerTestingActive(s));assert(verifyAudioGate().enabled&&verifyAudioGate().runtimeChecksRequired&&!verifyAudioGate().scientificQualificationEnabled)
 });
 test("Owner declared FR draft, per-item identity, no provenance bypass for automatic eligibility",async()=>{
  assert(ownerDraftEligibility(r,m as any,d).eligible);assert(!compatibility(r,m as any).eligible);

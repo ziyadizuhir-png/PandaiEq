@@ -1,3 +1,10 @@
+# Audio availability — 27 Dec 2026
+- Normal audio and neutral playback enabled. Legacy static production gate replaced by request availability, independent of scientific listening qualification; live output always checks actual rate, quantized bank, headroom and revision. No activation or repeat approval. Advanced diagnostics shows audio availability and checked-bank readiness rather than a misleading production-locked flag.
+- Scientific preference qualification, physical-output/acoustic certification, incompatible raw FR conversion and automatic pooling remain separate and are not enabled by this change. No change to volume limits, tone duration, or reference eligibility.
+
+- Local regression: 40/40 Node tests, app build/static, historical design build/static and WP16 checks pass. Browser CI re-execution pending; physical Android/DAC not tested.
+
+## Earlier status
 # Pandai EQ — Direct listening workflow (27 Dec 2026)
 - Owner Testing activation screen removed at owner request. Normal session starts muted; no AudioContext/output is opened by session creation. Explicit Play/Start, actual-rate DSP, headroom, STOP, interruption and bounded tone checks still apply. Single Play prepares the latest compatible fit and starts only if same revision/session; STOP or visibility interruption cancels pending start. With no compatible FR, Play uses checked neutral playback, not an incompatible correction. Seven sliders and existing local data remain unchanged.
 - Simple import: declared raw matching rig/reference is a numerical draft, not certified provenance. Unknown/compensated/mismatched FR remains graph-only. Feedback and diagnostics moved to Settings. No unqualified learning, auto cross-rig or physical/SPL certification.

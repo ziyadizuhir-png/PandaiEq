@@ -51,6 +51,8 @@ test("observation and blind pair: stale/same fit, restore tampering and audible 
  const e={mode:"synthetic" as const,eligible:false,trialId:t.id,excerptHash:t.excerptHash,matchHash:t.matchHash,heard:t.pair,currentPair:t.pair};
  assert.throws(()=>finishTrial(t,"A","high",e));assert(!finishTrial(t,"skip","low",e).qualified);
  assert.throws(()=>finishTrial(t,"B","high",{...e,eligible:true,heard:[a.identity]}));
+ // Audio availability must not qualify otherwise identical unverified human evidence.
+ assert.throws(()=>finishTrial(t,"A","high",{...e,mode:"owner",eligible:true}));
  // Synthetic lifecycle only, not a human observation.
  assert.equal(finishTrial(t,"tie","high",{...e,eligible:true}).selected,null);
 });
@@ -59,6 +61,7 @@ test("robust equal device contributions, strata, holdout, drift and abstention (
  const many=[...Array.from({length:20},()=>s("A",6)),s("B",1),s("B",1),s("C",2),s("C",2),s("D",12,{contaminated:true}),s("X",12,{anchor:{...anchor,environmentHash:"b".repeat(64)}}),s("Body",12,{basisVersion:"body-experiment-v1"})];
  const v=estimatePreference(r,anchor,many);assert.equal(v.candidate?.[1],2);assert.equal(v.groups,3);assert.equal(v.count,24);assert.equal(v.autoApply,false);
  assert.equal(estimatePreference(r,anchor,many,"runtime-owner").candidate,null);
+ assert.equal(estimatePreference(r,anchor,[s("A",2,{qualification:"runtime-owner"})],"runtime-owner").candidate,null);
  const single=estimatePreference(r,anchor,[s("S",2)]);assert.equal(single.groups,1);assert.equal(single.status,"candidate-only");
  const drift=estimatePreference(r,anchor,[s("A",0),s("A",6),s("B",0),s("B",0)]);assert(drift.status==="candidate-only"&&drift.byDevice[0].driftDb!>0);
  console.log("Synthetic learning",JSON.stringify({groups:v.groups,qualified:v.count,dispersion:v.status==="candidate-only"?v.dispersion:null,byDevice:v.status==="candidate-only"?v.byDevice:null}));

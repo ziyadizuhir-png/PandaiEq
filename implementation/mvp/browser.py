@@ -405,7 +405,7 @@ def owner_ui(p,ctx):
     expect(p.locator("#track-label")).to_contain_text("8.00 s")
     assert p.locator("#player-sub").get_attribute("data-source-starts")=="0"
     p.locator("#play-owner").click();expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000)
-    expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
+    expect(p.locator("#player-sub")).to_contain_text("Applied EQ",timeout=45000)
     go(p,"tune")
     # Keep dispatching input while the worker fits, not merely after drag ends.
     drag=p.evaluate("""async()=>{const s=document.querySelector('#slider-3'),p=document.querySelector('#player-sub'),original=p.dataset.appliedIdentity,starts=p.dataset.sourceStarts;
@@ -416,8 +416,8 @@ def owner_ui(p,ctx):
       }return {updates:distinct.size,sourceStarts:starts,elapsedMs:performance.now()-start}}""")
     assert drag["updates"]>=1,drag
     set_slider(p,3,0)
-    p.wait_for_function("""()=>{try {const d=JSON.parse(document.querySelector('#diag').textContent);return d.controls[3]===0&&document.querySelector('#realized-status').textContent.includes('fit checked')&&document.querySelector('#player-sub').textContent.includes('Applied owner EQ')}catch{return false}}""",timeout=45000)
-    set_slider(p,2,1.5);fit_wait(p);expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
+    p.wait_for_function("""()=>{try {const d=JSON.parse(document.querySelector('#diag').textContent);return d.controls[3]===0&&document.querySelector('#realized-status').textContent.includes('fit checked')&&document.querySelector('#player-sub').textContent.includes('Applied EQ')}catch{return false}}""",timeout=45000)
+    set_slider(p,2,1.5);fit_wait(p);expect(p.locator("#player-sub")).to_contain_text("Applied EQ",timeout=45000)
     p.locator("#dock-stop").click();expect(p.locator("#player-sub")).to_contain_text("muted")
     p.locator("#dock [data-go=listen]").click();p.locator("#lock-loop").click();p.locator("#owner-loop").click()
     p.locator("#condition").select_option("Previous / current");p.locator("#prepare-ab").click();expect(p.locator("#ab-status")).to_contain_text("BS.1770",timeout=45000)
@@ -453,16 +453,18 @@ def owner_ui(p,ctx):
     expect(p.locator("#smart-copy")).to_contain_text("local ranking",timeout=45000);p.locator("#accept-loop").click();expect(p.locator("#loop-status")).to_contain_text("locked")
     go(p,"sound");p.locator("#sound [data-go=research]").click();p.locator("#body-slider").evaluate("e=>{e.value=3;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     p.locator("#body-fit").click();expect(p.locator("#body-status")).to_contain_text("not applied",timeout=35000);p.locator("#body-audition").click()
-    expect(p.locator("#body-status")).to_contain_text("Applied experimental Mid Body",timeout=45000);p.locator("#body-six").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ",timeout=45000)
+    expect(p.locator("#body-status")).to_contain_text("Applied experimental Mid Body",timeout=45000);p.locator("#body-six").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ",timeout=45000)
     p.locator("#dock-stop").click();go(p,"sound");answer(p,"CI manual");p.locator("#revision").click();expect(p.locator("#revisions")).to_contain_text("CI manual")
     go(p,"iems");p.locator("#iems [data-go=import]").first.click();p.locator("#model").fill("CI destination experimental");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
     p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);go(p,"iems")
     answer(p,"");p.locator(".record").filter(has_text="CI destination experimental").get_by_text("Apply saved My Sound").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);expect(p.locator("#slider-2")).to_have_value("1.5")
-    expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied owner EQ")
+    expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ")
     p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("[data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
     expect(p.locator("#feedback-count")).to_contain_text("2 local")
+    flags=json.loads(p.locator("#owner-checks").text_content())
+    assert flags["audioEnabled"] and flags["neutralEnabled"] and flags["runtimeChecksRequired"] and not flags["scientificQualificationEnabled"] and not flags["physicalOutputValidated"] and "productionEligible" not in flags,flags
     data,_=download(p,"#feedback-export");record=json.loads(data)
     assert record["qualified"] is False and len(record["observations"])==2 and all(not x["qualified"] for x in record["observations"])
     p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
