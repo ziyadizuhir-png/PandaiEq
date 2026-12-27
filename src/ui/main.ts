@@ -319,7 +319,8 @@ function startFit(){
  const bind=calBinding(),record=item.calibrations?.find(x=>x.id===(item.activeCalibrationId??calSelected));
  const calibration=record&&bind&&equalBinding(record.binding,bind)?{record,binding:bind,active:item.activeCalibrationId===record.id}:null;
  if(item.activeCalibrationId&&!calibration){w.terminate();worker=null;clearTimeout(fitTimer);liveFitting=false;liveQueued=false;set("cal-preview-status","Accepted calibration binding changed · targeted revalidation required");set("tune-status","Fit blocked pending calibration review or explicit Clear calibration");return}
- w.postMessage({revision:rev,calibration,domain:{ref,measurement:item.measurement,controls:submittedControls,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft},options:{fs,slots:10,mixed:false,budget:6500}});
+ const prevBank=currentRealized&&currentRealized.iemId===item.id&&currentRealized.measurementHash===item.measurement.curve.hash&&currentRealized.fs===fs?currentRealized.bank:undefined;
+ w.postMessage({revision:rev,calibration,domain:{ref,measurement:item.measurement,controls:submittedControls,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft},options:{fs,slots:10,mixed:false,budget:6500,...(prevBank?{initialBank:prevBank}:{})}});
 }
 click("fit",()=>{autoFitItem=current;startFit()});
 function renderDiagnostics(){

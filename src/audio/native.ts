@@ -19,6 +19,16 @@ export function validateNativeBank(bank:readonly Filter[],fs:number){
 // state is s=[s1,s2]; A=[[-a1,1],[-a2,0]]. Sum finite impulse then bound
 // remaining tail in blocks with induced infinity norm ||A^k|| < 1.
 // Exact arithmetic bound, inflated for numerical evaluation; not a DAC/SPL guarantee.
+function sectionTailFactor(b:readonly number[]){
+ let a=1,c=0,d=0,e=1,sum=0;
+ for(let i=1;i<=262144;i++){
+  sum+=Math.abs(a)+Math.abs(c);
+  [a,c,d,e]=[-b[4]*a+d,-b[4]*c+e,-b[5]*a,-b[5]*c];
+  const norm=Math.max(Math.abs(a)+Math.abs(c),Math.abs(d)+Math.abs(e));
+  if(norm<.5){const v=sum/(1-norm);requireThat(Number.isFinite(v)&&v>0,"Invalid impulse tail factor");return v}
+ }
+ throw Error("Impulse tail bound not established");
+}
 function sectionBound(k:Filter,fs:number){
  const b=coefficients(k,fs),n=8192;
  let s1=0,s2=0,total=0;
@@ -27,25 +37,47 @@ function sectionBound(k:Filter,fs:number){
   s1=b[1]*x-b[4]*y+s2;s2=b[2]*x-b[5]*y;
   total+=Math.abs(y);
  }
- let a=1,c=0,d=0,e=1,sum=0;
  const state=Math.max(Math.abs(s1),Math.abs(s2));
- for(let i=1;i<=262144;i++){
-  sum+=Math.abs(a)+Math.abs(c);
-  [a,c,d,e]=[-b[4]*a+d,-b[4]*c+e,-b[5]*a,-b[5]*c];
-  const norm=Math.max(Math.abs(a)+Math.abs(c),Math.abs(d)+Math.abs(e));
-  if(norm<.5){
-   const v=total+state*sum/(1-norm);
-   requireThat(Number.isFinite(v)&&v>0,"Invalid impulse bound");
-   return v*1.01+1e-9;
+ const v=total+state*sectionTailFactor(b);
+ requireThat(Number.isFinite(v)&&v>0,"Invalid impulse bound");
+ return v*1.01+1e-9;
+}
+// Exact finite cascade impulse L1 norm plus rigorous zero-input state-tail bound.
+// By linearity of LTI cascades, tail energy after sample N is bounded by the sum
+// of each section's remaining state decay times the L1 bounds of downstream sections.
+function cascadeBound(q:readonly Filter[],fs:number){
+ if(q.length===0)return 1;
+ const sections=q.map(k=>coefficients(k,fs));
+ const secBounds=q.map(k=>sectionBound(k,fs));
+ const prod=secBounds.reduce((p,v)=>p*v,1);
+ if(q.length===1)return prod;
+ const n=8192;
+ const s1=new Float64Array(sections.length),s2=new Float64Array(sections.length);
+ let total=0;
+ for(let i=0;i<n;i++){
+  let sig=i===0?1:0;
+  for(let m=0;m<sections.length;m++){
+   const b=sections[m],y=b[0]*sig+s1[m];
+   s1[m]=b[1]*sig-b[4]*y+s2[m];s2[m]=b[2]*sig-b[5]*y;
+   sig=y;
   }
+  total+=Math.abs(sig);
  }
- throw Error("Impulse tail bound not established");
+ let tail=0;
+ for(let m=0;m<sections.length;m++){
+  const state=Math.max(Math.abs(s1[m]),Math.abs(s2[m]));
+  if(state===0)continue;
+  let down=1;for(let j=m+1;j<sections.length;j++)down*=secBounds[j];
+  tail+=state*sectionTailFactor(sections[m])*down;
+ }
+ const combined=(total+tail)*1.01+1e-9;
+ requireThat(Number.isFinite(combined)&&combined>0,"Invalid combined bound");
+ return Math.min(combined,prod);
 }
 export const BOUNDED_INPUT_CEILING_DB = -13;
 export function candidateGain(bank:readonly Filter[],fs:number){
  const q=validateNativeBank(bank,fs),h=headroom(q,fs);
- let l1=1;
- for(const k of q)l1*=sectionBound(k,fs);
+ const l1=cascadeBound(q,fs);
  requireThat(Number.isFinite(l1)&&l1>0,"Invalid combined bound");
  // -13 dBFS bounded-input sample target plus 1 dB sampled EQ headroom (keeps worst-case
  // 8x alternating-sign intersample proxy < 0.5). Not a true-peak or DAC/SPL certificate.
