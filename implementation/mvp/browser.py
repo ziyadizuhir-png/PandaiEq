@@ -40,9 +40,9 @@ def import_iem(p,name,family,reviewed=True,mismatch=False):
     go(p,"iems");p.locator("#iems [data-go='import']").first.click()
     p.locator("#model").fill(name);p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture(family)})
     p.locator("#rig").select_option(family if reviewed or mismatch else "")
+    if not p.locator("#import-form details").evaluate("e=>e.open"):p.locator("#import-form details summary").click()
     if mismatch:p.locator("#reference").select_option("jm1-df-pilot-v1-"+("711" if family=="5128" else "5128"))
     else:p.locator("#reference").select_option("jm1-df-pilot-v1-"+family)
-    if not p.locator("#import-form details").evaluate("e=>e.open"):p.locator("#import-form details summary").click()
     p.locator("#source").fill("SYNTHETIC CI fixture; pilot bytes reused")
     p.locator("#units").select_option("Hz-dB")
     if reviewed or mismatch:
@@ -168,7 +168,7 @@ def ui_storage(p,ctx):
     assert len(raw_json["raw"]["items"])==before_edit["count"] and raw_json["raw"]["items"][0]["notes"]=="CORRUPT_EDIT_TEST"
     go(p,"iems");p.locator("#iems [data-go='import']").first.click()
     p.locator("#model").fill("CI after corrupt");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
+    p.locator("#rig").select_option("5128");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#import-status")).to_contain_text("disekat")
     after_attempt=p.evaluate("""async()=>{const {readLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();return {count:r.items.length,models:r.items.map(x=>x.measurement.model),notes:r.items[0].notes,revision:r.revision}}""")
     assert after_attempt["count"]==before_edit["count"] and after_attempt["revision"]==before_edit["revision"] and after_attempt["notes"]=="CORRUPT_EDIT_TEST" and "CI after corrupt" not in after_attempt["models"],after_attempt
@@ -416,7 +416,7 @@ def owner_ui(p,ctx):
     go(p,"iems");p.locator("#iems [data-go=import]").first.click()
     p.locator("#model").fill("CI owner experimental")
     p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB")
+    p.locator("#rig").select_option("5128")
     p.locator("#import-form [type=submit]").click();expect(p.locator("#current")).to_have_text("CI owner experimental");fit_wait(p)
     expect(p.locator("#context")).to_contain_text("owner experimental")
     p.locator("#dock [data-go=listen]").click();fs=48000;t=np.arange(fs*8)/fs
@@ -446,6 +446,9 @@ def owner_ui(p,ctx):
     expect(p.locator("#prepare-blind")).to_be_enabled(timeout=10000);p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
     p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
     p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("perlu sekurang-kurangnya 1 ulangan",timeout=10000)
+    p.locator("#study-repeat").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
+    p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
+    p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("chosen tuning added to personal learning",timeout=10000)
     p.locator("#study-skip").click();go(p,"tune")
     p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.once("dialog",lambda d:d.accept());p.locator("#enter-sweep").click()
     p.locator("#sweep-run").click();expect(p.locator("#sweep-status")).to_contain_text("audible experimental",timeout=15000)
@@ -479,7 +482,7 @@ def owner_ui(p,ctx):
     expect(p.locator("#learning-status")).to_contain_text("1 contributing IEM groups")
     p.locator("#learn-accept").click();expect(p.locator("#revisions")).to_contain_text("Learned candidate")
     go(p,"iems");p.locator("#iems [data-go=import]").first.click();p.locator("#model").fill("CI destination experimental");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
+    p.locator("#rig").select_option("5128");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);go(p,"iems")
     def choose_manual(d):d.accept("1") if d.type=="prompt" else d.accept()
     p.on("dialog",choose_manual)
