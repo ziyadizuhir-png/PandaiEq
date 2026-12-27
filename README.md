@@ -6,13 +6,21 @@ IEM-first · Naturalness-driven · Evidence-based · Personalized
 
 Pandai EQ is a research-driven project for intelligent, personalized in-ear monitor (IEM) equalization. Its goal is to make accurate and meaningful sound adjustments accessible without requiring users to understand parametric filters, frequency response or DSP.
 
-> **Project status:** Research and design. The features and technical specifications below are planned, not claims of a completed or scientifically validated application.
+> **Project status:** Direct listening workflow in [PR #7](https://github.com/ziyadizuhir-png/PandaiEq/pull/7): seven controls including Mid Body, checked persistent native EQ, default full-track loop, bounded residual sweep, experimental local calibration, native target/Auto EQ and offline PWA. Physical output, listening and scientific qualification remain pending; no raw cross-rig conversion or automatic qualified learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP instructions](implementation/mvp/README.md).
+
+```sh
+npm test
+npm run build
+node scripts/serve.mjs
+```
+
+Open http://127.0.0.1:4173 locally. **[Open Pandai EQ PWA](https://ziyadizuhir-png.github.io/PandaiEq/).** The public-safe PWA shell retrieves the original fixture-specific reference files directly from their existing pinned repository location and verifies them locally (see [owner testing](implementation/mvp/OWNER_TESTING.md)); the GitHub Pages deployment is gated by CI. No reference TXT or owner data is part of that shell. The future features below remain planned.
 
 ## Product philosophy
 
 Simple · Functional · Effective · Accurate
 
-One tuning interface, six intuitive controls, and a maximum of ten exported PEQ bands. Technical complexity belongs in the engine, not in the user's workflow.
+One tuning interface, seven intuitive controls, and a maximum of ten exported PEQ bands. Technical complexity belongs in the engine, not in the user's workflow.
 
 ## Planned workflow
 
@@ -115,7 +123,7 @@ Initial open-source investigation candidates include AutoEq, CamillaDSP, Equaliz
 | Music import | File API |
 | Distribution | Local-first PWA |
 
-This stack is provisional. Verify exact biquad and shelf parameter semantics, numerical precision, sample rates, browser compatibility and preview/export equivalence. A web app can process its own playback; system-wide EQ requires a separate platform-specific solution or compatible PEQ export.
+The current prototype uses dependency-free TypeScript, semantic HTML/CSS, Node 24 strip-types build, Web Worker and IndexedDB (no React or Vite). The above candidates are historical. Verify exact biquad and shelf parameter semantics, numerical precision, sample rates, browser compatibility and preview/export equivalence. A web app can process its own playback; system-wide EQ requires a separate platform-specific solution or compatible PEQ export.
 
 ## Development roadmap
 
@@ -141,3 +149,19 @@ Research references, reproducible experiments, measurement data with clear prove
 ---
 
 **Evidence first. Engineering second. Implementation third.**
+
+## Phase 6B — Functional MVP (partial)
+Run with Node 24+ from repository root.
+~~~sh
+npm test
+npm run dev
+~~~
+Open http://127.0.0.1:4173/. The root app adopts the Phase 4 smartphone layout. Import FR and explicitly supply measurement environment and review; unknown or incompatible data are graph-only. Save manual preferences, generate experimental rig-specific drafts, export targets and local backup. Chromium browser numerical DSP, UI, IndexedDB and offline tests have executed; owner destination, reference eligibility and acoustic/hardware safety gates remain blocked. No audio output, calibration tones, automatic conversion, Smart Listening or automatic preference learning. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP documentation](implementation/mvp/README.md).
+
+## Personal listening
+Open the app, import FR/music and press Play. No Owner Testing activation is required.
+Runtime actual-rate DSP checks, conservative digital headroom, STOP, bounded calibration
+signals and comparison checks remain mandatory. Without compatible FR, Play uses checked neutral
+audio; no incompatible correction. Scientific qualification and physical DAC/SPL certification
+remain separate. See [listening instructions](implementation/mvp/OWNER_TESTING.md)
+and [current validation/build identity](PROJECT_STATUS.md).

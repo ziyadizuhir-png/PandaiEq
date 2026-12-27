@@ -4,7 +4,7 @@ import type {Measurement,Rig} from "../../src/domain/fr.ts";
 import {initial,pilot,ranges,target,targetGrid,renderText,makeProfile,restoreProfile,compose,trainingGrid,validationGrid} from "../../src/domain/target.ts";
 import type {Six,Profile,Basis} from "../../src/domain/target.ts";
 import type {FitResult} from "../../src/dsp/optimizer.ts";
-import {verifyAudioGate} from "../../src/audio/offline.ts";
+const prototypeAudioEnabled=false; // historical silent prototype, independent of live app
 import {RevisionGuard,save} from "../../src/storage/profiles.ts";
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const inp=(id:string)=>$<HTMLInputElement>(id), val=(id:string)=>inp(id).value;
@@ -133,4 +133,4 @@ click("refine",()=>{const m=markers.find(x=>x.id===selected);if(!m)return;inp("c
 inp("cut").oninput=()=>set("cut-value",val("cut")+" dB");click("repeat",()=>{const [l,c,h]=["lower","center","upper"].map(x=>Number(val(x)));if(!(200<=l&&l<c&&c<h&&h<=8000)){set("bracket-status","Invalid bracket. Enter lower < center < upper.");return}set("bracket-status","Draft bracket only");go("repeatability")});
 click("bypass",()=>{toast("Calibration remains bypassed; no correction applied.")});click("discard-cal",()=>{markers=[];selected=null;set("marker-count","0");go("tune")});
 click("stop",()=>{haltCursor();set("sweep-status","STOP · simulasi dihentikan");toast("Stopped. No audio emitted.")});click("cancel-sweep",()=>{haltCursor();go("calibration")});document.addEventListener("visibilitychange",haltCursor);window.addEventListener("blur",haltCursor);
-setFreq(1000);loopRender();render();renderDiagnostics();if(verifyAudioGate().enabled)throw Error("Unexpected gate");go("tune");
+setFreq(1000);loopRender();render();renderDiagnostics();if(prototypeAudioEnabled)throw Error("Unexpected gate");go("tune");

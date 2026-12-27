@@ -1,0 +1,402 @@
+{
+  "cases": [
+    {
+      "fs": 44100,
+      "types": [
+        "PK"
+      ],
+      "maxDb": 8.340485819768872e-07,
+      "maxPhase": 3.8779099709174154e-08,
+      "pcmError": 1.765737833725467e-09,
+      "scipyDb": 8.340485981861434e-07,
+      "scipyPhase": 3.877909358906973e-08,
+      "scipyPCM": 1.765737833725467e-09
+    },
+    {
+      "fs": 44100,
+      "types": [
+        "LS"
+      ],
+      "maxDb": 9.73579796337276e-07,
+      "maxPhase": 6.987983547368515e-08,
+      "pcmError": 9.102933016597774e-08,
+      "scipyDb": 9.735666983701208e-07,
+      "scipyPhase": 6.987880490916254e-08,
+      "scipyPCM": 9.102933016597774e-08
+    },
+    {
+      "fs": 44100,
+      "types": [
+        "HS"
+      ],
+      "maxDb": 4.79505978034922e-07,
+      "maxPhase": 1.815217487433074e-08,
+      "pcmError": 1.2345951899694896e-09,
+      "scipyDb": 4.79505978034922e-07,
+      "scipyPhase": 1.8152175013108618e-08,
+      "scipyPCM": 1.2345951899694896e-09
+    },
+    {
+      "fs": 44100,
+      "types": [
+        "PK",
+        "LS",
+        "HS"
+      ],
+      "maxDb": 1.315675132840255e-06,
+      "maxPhase": 7.340975965997032e-08,
+      "pcmError": 5.1917723334978134e-08,
+      "scipyDb": 1.3156751292875413e-06,
+      "scipyPhase": 7.340872915095886e-08,
+      "scipyPCM": 5.1917723334978134e-08
+    },
+    {
+      "fs": 44100,
+      "types": [
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK"
+      ],
+      "maxDb": 8.435787218985524e-06,
+      "maxPhase": 4.1602590261646805e-07,
+      "pcmError": 1.0480264571455233e-07,
+      "scipyDb": 8.435787155036678e-06,
+      "scipyPhase": 4.1602591627221125e-07,
+      "scipyPCM": 1.0480264571455233e-07
+    },
+    {
+      "fs": 48000,
+      "types": [
+        "PK"
+      ],
+      "maxDb": 8.840803968901412e-07,
+      "maxPhase": 3.854313584961134e-08,
+      "pcmError": 1.1545697202117178e-09,
+      "scipyDb": 8.840804173182448e-07,
+      "scipyPhase": 3.85431340732545e-08,
+      "scipyPCM": 1.1545697202117178e-09
+    },
+    {
+      "fs": 48000,
+      "types": [
+        "LS"
+      ],
+      "maxDb": 9.702321230875555e-07,
+      "maxPhase": 7.24173607746792e-08,
+      "pcmError": 3.1851480034646856e-08,
+      "scipyDb": 9.702226337893194e-07,
+      "scipyPhase": 7.241677862923623e-08,
+      "scipyPCM": 3.1851480034646856e-08
+    },
+    {
+      "fs": 48000,
+      "types": [
+        "HS"
+      ],
+      "maxDb": 4.6732918468350704e-07,
+      "maxPhase": 2.0767861874659843e-08,
+      "pcmError": 2.0637880016050048e-09,
+      "scipyDb": 4.673291833512394e-07,
+      "scipyPhase": 2.0767862096704448e-08,
+      "scipyPCM": 2.0637880016050048e-09
+    },
+    {
+      "fs": 48000,
+      "types": [
+        "PK",
+        "LS",
+        "HS"
+      ],
+      "maxDb": 1.4066750209096313e-06,
+      "maxPhase": 7.838846111107856e-08,
+      "pcmError": 1.3389536712943122e-07,
+      "scipyDb": 1.4066674305368565e-06,
+      "scipyPhase": 7.838787885461329e-08,
+      "scipyPCM": 1.3389536712943122e-07
+    },
+    {
+      "fs": 48000,
+      "types": [
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK"
+      ],
+      "maxDb": 8.370080433195426e-06,
+      "maxPhase": 3.7751530790330895e-07,
+      "pcmError": 7.24363846196785e-08,
+      "scipyDb": 8.370080500696986e-06,
+      "scipyPhase": 3.7751529358143193e-07,
+      "scipyPCM": 7.24363846196785e-08
+    },
+    {
+      "fs": 96000,
+      "types": [
+        "PK"
+      ],
+      "maxDb": 8.769144215214908e-07,
+      "maxPhase": 3.708437157357025e-08,
+      "pcmError": 1.6387165187206447e-08,
+      "scipyDb": 8.769144144160634e-07,
+      "scipyPhase": 3.708437068539183e-08,
+      "scipyPCM": 1.6387165187206447e-08
+    },
+    {
+      "fs": 96000,
+      "types": [
+        "LS"
+      ],
+      "maxDb": 9.64554458526834e-07,
+      "maxPhase": 6.63477597306894e-08,
+      "pcmError": 1.5571802231879482e-07,
+      "scipyDb": 9.645747223174794e-07,
+      "scipyPhase": 6.634802390825811e-08,
+      "scipyPCM": 1.5571802231879482e-07
+    },
+    {
+      "fs": 96000,
+      "types": [
+        "HS"
+      ],
+      "maxDb": 3.77333666534696e-07,
+      "maxPhase": 1.776998237446037e-08,
+      "pcmError": 2.996899450824486e-09,
+      "scipyDb": 3.773336652024284e-07,
+      "scipyPhase": 1.7769981819348857e-08,
+      "scipyPCM": 2.996899450824486e-09
+    },
+    {
+      "fs": 96000,
+      "types": [
+        "PK",
+        "LS",
+        "HS"
+      ],
+      "maxDb": 1.4199445086404694e-06,
+      "maxPhase": 7.254897460562404e-08,
+      "pcmError": 2.1319165989931547e-07,
+      "scipyDb": 1.4199444806628492e-06,
+      "scipyPhase": 7.254864453631882e-08,
+      "scipyPCM": 2.1319165989931547e-07
+    },
+    {
+      "fs": 96000,
+      "types": [
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK",
+        "PK"
+      ],
+      "maxDb": 8.56873811017067e-06,
+      "maxPhase": 3.576064511179311e-07,
+      "pcmError": 1.560326378605842e-07,
+      "scipyDb": 8.568737786873726e-06,
+      "scipyPhase": 3.576065468191558e-07,
+      "scipyPCM": 1.560326378605842e-07
+    }
+  ],
+  "stress": [
+    {
+      "fs": 44100,
+      "name": "silence",
+      "peak": 0,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -55.988751660104015,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.0
+    },
+    {
+      "fs": 44100,
+      "name": "impulse",
+      "peak": 5.600866279564798e-05,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -55.988751660104015,
+      "nominal": -31.01,
+      "oversampled8xProxy": 5.628557174806174e-05
+    },
+    {
+      "fs": 44100,
+      "name": "noise",
+      "peak": 0.020146336406469345,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -55.988751660104015,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.020410958043852227
+    },
+    {
+      "fs": 44100,
+      "name": "highGain",
+      "peak": 0.05018361657857895,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -55.988751660104015,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.050248396779454814
+    },
+    {
+      "fs": 44100,
+      "name": "nearNyquist",
+      "peak": 0.001587037229910493,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -55.988751660104015,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.0015880934797841222
+    },
+    {
+      "fs": 48000,
+      "name": "silence",
+      "peak": 0,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.057510787200954,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.0
+    },
+    {
+      "fs": 48000,
+      "name": "impulse",
+      "peak": 5.116505053592846e-05,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.057510787200954,
+      "nominal": -31.01,
+      "oversampled8xProxy": 5.127206191717467e-05
+    },
+    {
+      "fs": 48000,
+      "name": "noise",
+      "peak": 0.020302535966038704,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.057510787200954,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.02095669896767156
+    },
+    {
+      "fs": 48000,
+      "name": "highGain",
+      "peak": 0.049787964671850204,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.057510787200954,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.04982110096531692
+    },
+    {
+      "fs": 48000,
+      "name": "nearNyquist",
+      "peak": 0.0015745244454592466,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.057510787200954,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.0015755723674709039
+    },
+    {
+      "fs": 96000,
+      "name": "silence",
+      "peak": 0,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.041966124877476,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.0
+    },
+    {
+      "fs": 96000,
+      "name": "impulse",
+      "peak": 2.5585684852558188e-05,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.041966124877476,
+      "nominal": -31.01,
+      "oversampled8xProxy": 2.56148273477091e-05
+    },
+    {
+      "fs": 96000,
+      "name": "noise",
+      "peak": 0.011708534322679043,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.041966124877476,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.012018894887030285
+    },
+    {
+      "fs": 96000,
+      "name": "highGain",
+      "peak": 0.049877189099788666,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.041966124877476,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.04991038477641852
+    },
+    {
+      "fs": 96000,
+      "name": "nearNyquist",
+      "peak": 0.0015773152699694037,
+      "stereoError": 0,
+      "sampleBound": 0.12589254117941673,
+      "preamp": -56.041966124877476,
+      "nominal": -31.01,
+      "oversampled8xProxy": 0.0015783650494094693
+    }
+  ],
+  "transitions": [
+    {
+      "fs": 44100,
+      "loopFrames": 13230,
+      "aEnd": -0.0,
+      "bStart": 0,
+      "bEnd": -0.0,
+      "aStart": -0.0,
+      "samplePeak": 0.0881197452545166,
+      "oversampled8xProxy": 0.0882334290007045
+    },
+    {
+      "fs": 48000,
+      "loopFrames": 14400,
+      "aEnd": -0.0,
+      "bStart": 0,
+      "bEnd": -0.0,
+      "aStart": -0.0,
+      "samplePeak": 0.08812477439641953,
+      "oversampled8xProxy": 0.08818342568705441
+    },
+    {
+      "fs": 96000,
+      "loopFrames": 28800,
+      "aEnd": -0.0,
+      "bStart": 0,
+      "bEnd": -0.0,
+      "aStart": -0.0,
+      "samplePeak": 0.08812477439641953,
+      "oversampled8xProxy": 0.08818342568705441
+    }
+  ],
+  "proxyNotCertifiedTruePeak": true
+}

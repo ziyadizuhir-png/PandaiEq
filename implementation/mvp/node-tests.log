@@ -1,0 +1,24 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> pandai-eq@0.1.0 test
+> node --disable-warning=ExperimentalWarning --test tests/*.test.ts
+
+✔ registry hashes and strict compatibility (6.490881ms)
+✔ strict parsing, raw preservation, gap and no extrapolation (1.05876ms)
+✔ identity and single tilt/bass, immutable target (8.33576ms)
+✔ six controls and canonical shelves, poles, combined gain (22.174774ms)
+✔ portable profile hash, TXT CSV and new measurement (14.161804ms)
+✔ bounded dynamic optimizer, draft, identity and local residual (63.095821ms)
+✔ deep dip mask and forbidden spill (2.593569ms)
+✔ rollback, stale replies and bounded PCM offline (3.757546ms)
+✔ explicit immutable response layers and inactive global/calibration (3.157255ms)
+✔ environment strict identity and explicit review (5.116453ms)
+✔ manual projection consent and no calibration, conversion or automatic application (11.500965ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 309.520982

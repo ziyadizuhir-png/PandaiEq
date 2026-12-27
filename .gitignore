@@ -2,3 +2,6 @@ dist/
 node_modules/
 __pycache__/
 *.pyc
+
+artifacts/
+implementation/mvp/artifacts/

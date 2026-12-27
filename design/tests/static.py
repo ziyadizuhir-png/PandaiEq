@@ -19,7 +19,7 @@ assert len(p.pages)==16
 static=set(re.findall(r'(?:click|inp|val|set|\$)\("([a-zA-Z0-9-]+)"',ts))
 static={x for x in static if not x.endswith("-")}
 assert static<=set(p.ids),static-set(p.ids)
-assert 'verifyAudioGate().enabled' in ts
+assert 'const prototypeAudioEnabled=false' in ts
 assert not re.search(r'new\s+(?:AudioContext|OscillatorNode|Audio)\b|\.startRendering\(|\.connect\(',ts)
 assert 'slots:10' in ts and 'mixed:false' in ts
 assert 'target(ref,z,basis)' in ts and 'initial' in ts and 'ranges' in ts
