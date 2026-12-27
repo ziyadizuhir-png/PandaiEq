@@ -40,9 +40,9 @@ def import_iem(p,name,family,reviewed=True,mismatch=False):
     go(p,"iems");p.locator("#iems [data-go='import']").first.click()
     p.locator("#model").fill(name);p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture(family)})
     p.locator("#rig").select_option(family if reviewed or mismatch else "")
+    if not p.locator("#import-form details").evaluate("e=>e.open"):p.locator("#import-form details summary").click()
     if mismatch:p.locator("#reference").select_option("jm1-df-pilot-v1-"+("711" if family=="5128" else "5128"))
     else:p.locator("#reference").select_option("jm1-df-pilot-v1-"+family)
-    if not p.locator("#import-form details").evaluate("e=>e.open"):p.locator("#import-form details summary").click()
     p.locator("#source").fill("SYNTHETIC CI fixture; pilot bytes reused")
     p.locator("#units").select_option("Hz-dB")
     if reviewed or mismatch:
@@ -168,7 +168,7 @@ def ui_storage(p,ctx):
     assert len(raw_json["raw"]["items"])==before_edit["count"] and raw_json["raw"]["items"][0]["notes"]=="CORRUPT_EDIT_TEST"
     go(p,"iems");p.locator("#iems [data-go='import']").first.click()
     p.locator("#model").fill("CI after corrupt");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
+    p.locator("#rig").select_option("5128");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#import-status")).to_contain_text("disekat")
     after_attempt=p.evaluate("""async()=>{const {readLibrary}=await import('/src/storage/profiles.js');const r=await readLibrary();return {count:r.items.length,models:r.items.map(x=>x.measurement.model),notes:r.items[0].notes,revision:r.revision}}""")
     assert after_attempt["count"]==before_edit["count"] and after_attempt["revision"]==before_edit["revision"] and after_attempt["notes"]=="CORRUPT_EDIT_TEST" and "CI after corrupt" not in after_attempt["models"],after_attempt
@@ -416,7 +416,7 @@ def owner_ui(p,ctx):
     go(p,"iems");p.locator("#iems [data-go=import]").first.click()
     p.locator("#model").fill("CI owner experimental")
     p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB")
+    p.locator("#rig").select_option("5128")
     p.locator("#import-form [type=submit]").click();expect(p.locator("#current")).to_have_text("CI owner experimental");fit_wait(p)
     expect(p.locator("#context")).to_contain_text("owner experimental")
     p.locator("#dock [data-go=listen]").click();fs=48000;t=np.arange(fs*8)/fs
@@ -444,6 +444,9 @@ def owner_ui(p,ctx):
     p.locator("#condition").select_option("Previous / current");p.locator("#prepare-ab").click();expect(p.locator("#ab-status")).to_contain_text("BS.1770",timeout=45000)
     p.locator("#ab-a").click();expect(p.locator("#ab-a")).to_have_attribute("aria-pressed","true");p.locator("#ab-b").click()
     expect(p.locator("#prepare-blind")).to_be_enabled(timeout=10000);p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
+    p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
+    p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("perlu sekurang-kurangnya 1 ulangan",timeout=10000)
+    p.locator("#study-repeat").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
     p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
     p.locator("#vote-a").click();expect(p.locator("#blind-state")).to_contain_text("chosen tuning added to personal learning",timeout=10000)
     p.locator("#study-skip").click();go(p,"tune")
@@ -479,7 +482,7 @@ def owner_ui(p,ctx):
     expect(p.locator("#learning-status")).to_contain_text("1 contributing IEM groups")
     p.locator("#learn-accept").click();expect(p.locator("#revisions")).to_contain_text("Learned candidate")
     go(p,"iems");p.locator("#iems [data-go=import]").first.click();p.locator("#model").fill("CI destination experimental");p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
-    p.locator("#rig").select_option("5128");p.locator("#units").select_option("Hz-dB");p.locator("#import-form [type=submit]").click()
+    p.locator("#rig").select_option("5128");p.locator("#import-form [type=submit]").click()
     expect(p.locator("#current")).to_have_text("CI destination experimental");fit_wait(p);go(p,"iems")
     def choose_manual(d):d.accept("1") if d.type=="prompt" else d.accept()
     p.on("dialog",choose_manual)
@@ -490,11 +493,11 @@ def owner_ui(p,ctx):
     d=fit_wait(p);assert d["controls"][2]==1.5,d
     expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ")
     p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("[data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
-    expect(p.locator("#feedback-count")).to_contain_text("2 local")
+    expect(p.locator("#feedback-count")).to_contain_text("3 local")
     flags=json.loads(p.locator("#owner-checks").text_content())
     assert flags["audioEnabled"] and flags["neutralEnabled"] and flags["runtimeChecksRequired"] and not flags["scientificQualificationEnabled"] and not flags["physicalOutputValidated"] and "productionEligible" not in flags,flags
     data,_=download(p,"#feedback-export");record=json.loads(data)
-    assert record["qualified"] is False and len(record["observations"])==2 and all(not x["qualified"] for x in record["observations"])
+    assert record["qualified"] is False and len(record["observations"])==3 and all(not x["qualified"] for x in record["observations"])
     p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
     expect(p.locator("#player-sub")).to_contain_text("muted")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()

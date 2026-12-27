@@ -10,13 +10,13 @@ export async function parseFR(raw:string):Promise<Curve>{
   requireThat(typeof raw==="string"&&new TextEncoder().encode(raw).length<=4*1024*1024,"FR file too large");
   const hz:number[]=[],db:number[]=[];let delim:string|null=null,header=false;
   for(const [i,line] of raw.replace(/^\uFEFF/,"").split(/\r?\n/).entries()){
-    const s=line.trim();if(!s||s.startsWith("*"))continue;
-    if(!hz.length&&!header&&/^(?:frequency|freq(?:\s*\(hz\))?|hz)[,\s]+(?:raw|db|spl(?:\s*\(db\))?|magnitude(?:\s*\(db\))?)$/i.test(s)){header=true;continue}
-    const type=s.includes(",")?"comma":s.includes("\t")?"tab":"space";delim??=type;
+    const s=line.trim();if(!s||s.startsWith("*")||s.startsWith("#"))continue;
+    if(!hz.length&&!header&&/^(?:frequency|freq)(?:\s*\(hz\))?[,\t;\s]+(?:raw|db|spl(?:\s*\(db\))?|magnitude(?:\s*\(db\))?)(?:[,\t;\s]+(?:phase(?:\s*\((?:deg|degrees|rad)\))?|deg|degrees))?$/i.test(s)){header=true;continue}
+    const type=s.includes(";")?"semi":s.includes(",")?"comma":s.includes("\t")?"tab":"space";delim??=type;
     requireThat(type===delim,"Mixed delimiter at line "+(i+1));
-    const a=(type==="comma"?s.split(","):type==="tab"?s.split("\t"):s.split(/\s+/)).map(x=>x.trim());
-    requireThat(a.length===2&&a.every(x=>numeric.test(x)),"Invalid data at line "+(i+1));
-    const [f,g]=a.map(Number);
+    const a=(type==="semi"?s.split(";"):type==="comma"?s.split(","):type==="tab"?s.split("\t"):s.split(/\s+/)).map(x=>x.trim());
+    requireThat((a.length===2||a.length===3)&&a.every(x=>numeric.test(x)),"Invalid data at line "+(i+1));
+    const [f,g]=a.slice(0,2).map(Number);
     requireThat(Number.isFinite(f)&&Number.isFinite(g)&&f>(hz.at(-1)??0)&&Math.abs(g)<1000,"Invalid/order/duplicate at line "+(i+1));
     hz.push(f);db.push(g);requireThat(hz.length<=100000,"Too many rows");
   }
