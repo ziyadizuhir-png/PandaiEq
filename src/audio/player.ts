@@ -205,6 +205,7 @@ export class CandidatePlayer{
     // Finish an already-started safe transition atomically. A newly queued
     // revision then supersedes it; a stale request never starts a new fade.
     a.source.disconnect(old.input);old.disconnect();a.chain=next;this.pendingChain=null;apply();
+    if(this.active===a){const g=a.chain.output.gain,t=this.ctx.currentTime,matchGain=this.pair?.gain[this.condition==="A"?0:1]??1,want=this.volume*matchGain;if(Math.abs(g.value-want)>1e-6){g.cancelAndHoldAtTime(t);g.linearRampToValueAtTime(want,t+FADE)}}
     this.appliedLatencyMs=performance.now()-request;
    }catch(e){
     if(this.pendingChain===next){try{a.source.disconnect(next.input)}catch{}next.disconnect();this.pendingChain=null}
@@ -324,9 +325,9 @@ export class CandidatePlayer{
  }
  async clearLoop(){await this.change(()=>{this.bounds=null;this.clip=null;this.pair=null;this.comparisonBank=null;this.pairIdentities=null;this.bypass=false;this.condition="B"})}
  setVolume(v:number){
-  requireThat(Number.isFinite(v)&&v>=0&&v<=(this.ownerMode?OWNER_VOLUME_MAX:1)&&!this.busy&&!this.pendingChain&&!this.tone&&!this.closed,"Invalid volume or transition");
+  requireThat(Number.isFinite(v)&&v>=0&&v<=(this.ownerMode?OWNER_VOLUME_MAX:1)&&!this.busy&&!this.tone&&!this.closed,"Invalid volume or transition");
   this.volume=v;
-  if(this.active){const p=this.active.chain.output.gain,now=this.ctx.currentTime;p.cancelAndHoldAtTime(now);p.linearRampToValueAtTime(v*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE)}
+  if(this.active&&!this.pendingChain){const p=this.active.chain.output.gain,now=this.ctx.currentTime;p.cancelAndHoldAtTime(now);p.linearRampToValueAtTime(v*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE)}
  }
  async close(){
   if(this.closed)return;

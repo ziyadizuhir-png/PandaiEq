@@ -89,7 +89,10 @@ test("Body=0 parity on both native references and nonidentity correction realiza
  };
  const a=await get(initial),b=await get([-1,0,.5,0,0,0]),c=await get(initial,1.5);
  assert(a.bank.length>0&&b.bank.length<=10&&c.bank.length<=10);
- const d=compareRealized(a,b),e=compareExperimentalBody(a,c);assert(e.experimental&&!e.learningEligible);assert.throws(()=>compareRealized(a,c));console.log("Nonidentity comparison",JSON.stringify({deltaDb:d.centeredPeakDb,valid:d.valid,bodyDeltaDb:e.centeredPeakDb,bodyValid:e.valid}));
+ const d=compareRealized(a,b),e=compareExperimentalBody(a,c);assert(e.experimental&&!e.learningEligible);assert.throws(()=>compareRealized(a,c));
+ const s7=await captureFit({...ctx,basisVersion:sevenBasis.version,requestId:"seven"},fit(compose(r,measured as any,sevenInitial,sevenBasis,review,trainingGrid()),compose(r,measured as any,sevenInitial,sevenBasis,review,validationGrid()),o),compose(r,measured as any,sevenInitial,sevenBasis,review,targetGrid));
+ const e7=compareExperimentalBody(s7,c);assert(e7.experimental&&!e7.learningEligible&&e7.valid);assert.throws(()=>compareRealized(s7,c));
+ console.log("Nonidentity comparison",JSON.stringify({deltaDb:d.centeredPeakDb,valid:d.valid,bodyDeltaDb:e.centeredPeakDb,bodyValid:e.valid,sevenBodyDeltaDb:e7.centeredPeakDb}));
 });
 
 test("Seven-control personal learning: equal device weighting, isolation, deduplication, binding and restored candidate",async()=>{

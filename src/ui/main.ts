@@ -34,7 +34,11 @@ const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(
 const inp=(id:string)=>$<HTMLInputElement>(id), val=(id:string)=>inp(id).value;
 const click=(id:string,fn:()=>unknown)=>$(id).addEventListener("click",async()=>{try{await fn()}catch(e){toast(String(e))}});
 const set=(id:string,v:string)=>$(id).textContent=v;
-let toastTimer=0;function toast(s:string){set("toast",s);clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>set("toast",""),4500)}
+let toastTimer=0,toastMsg="";
+function hideToast(){clearTimeout(toastTimer);toastTimer=0;toastMsg="";set("toast-text","");$("toast").hidden=true}
+function scheduleToast(){clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>{if($("toast").matches(":hover")||$("toast").contains(document.activeElement)){scheduleToast();return}hideToast()},4000)}
+function toast(s:string){toastMsg=s;set("toast-text",s);$("toast").hidden=!s;if(s)scheduleToast();else clearTimeout(toastTimer)}
+click("toast-close",hideToast);$("toast").addEventListener("pointerleave",()=>{if(toastMsg)scheduleToast()});$("toast").addEventListener("focusout",()=>{if(toastMsg)scheduleToast()});
 // Retrieve the owner's already-hosted original repository exports; no reference
 // TXT is bundled into the public Pages build. Pin both source and byte identity.
 const referenceRoot="references/jm1-df-pilot-v1/";
@@ -159,7 +163,7 @@ async function decodeLibrary(raw:any){
 const guard=new RevisionGuard<FitResult>();let worker:Worker|null=null,result:FitResult|null=null,fitTimer=0,debounce=0,autoFitItem:string|null=null;
 let liveQueued=false,liveFitting=false,fitControls:Seven|null=null;
 let calPaired:ReturnType<typeof pairedCalibration>|null=null;let calHeard=new Set<string>();
-let allSmart:Record<string,{result?:{selected:Suggestion[]};error?:string}>={},smartKey="",smartBatch=false;
+let allSmart:Record<string,{result?:{selected:Suggestion[]};error?:string}>={},smartKey="",smartFitId="",smartBatch=false;
 let smartWorker:Worker|null=null,smartReady=false,smartBusy=false,smartRev=0,smartTimer=0,smartChoices:Suggestion[]=[],smartAt=0;
 let player:CandidatePlayer|null=null, fitFs=48000, fitId:string|null=null, musicFile:File|null=null, decodedAudio:AudioBuffer|null=null;
 let calSession:{binding:CalibrationBinding;baseline:string}|null=null,calObs:Bracket[]=[],calKind:"Peak"|"Dip"="Peak",calSelected:string|null=null;
@@ -167,13 +171,17 @@ let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number
 let loopMode:"Full Track"|"Smart Loop"|"Manual Loop"="Full Track";
 let locked=false,loop=[0,12],suggestion=false,condition="A",blind=false;
 const calibrationPages=new Set(["calibration","sweep","markers","refinement","repeatability","calmusic","calresult"]);
+const hashSafePages=new Set(["tune","iems","import","sound","export","backup","listen","calibration","settings","feedback","diagnostics","research"]);
 function haltCursor(){clearInterval(timer);timer=0;if(player?.snapshot.state==="tone"||player?.sweepPaused)player.stop("Calibration signal stopped");set("sweep-run","Start sweep");set("sweep-status","Stopped · audio muted")}
-function go(name:string){if(!$(name)?.classList.contains("page"))return;
- if(page==="import"&&name!==page)generation++;
- if(page==="research"&&name!==page&&player?.preparedIdentity===researchFit?.identity)stopOwner("Research audition exited");
- if(page==="blind-study"&&name!==page){stopOwner("Blind study exited");invalidateTrial()}
+function go(name:string,syncHash=true){if(!$(name)?.classList.contains("page"))return;
+ const changed=name!==page;
+ if(changed&&page==="import")generation++;
+ if(changed&&page==="research"&&player?.preparedIdentity===researchFit?.identity)stopOwner("Research audition exited");
+ if(changed&&page==="blind-study"){stopOwner("Blind study exited");invalidateTrial()}
  if(calibrationPages.has(page)||calibrationPages.has(name)){stopOwner("Calibration navigation");renderPlayer()}
+ if(changed)hideToast();
  haltCursor();page=name;document.querySelectorAll<HTMLElement>(".page").forEach(p=>p.hidden=p.id!==name);
+ if(syncHash&&hashSafePages.has(name)&&location.hash!=="#"+name){try{history.replaceState(null,"","#"+name)}catch{}}
  $("dock").hidden=calibrationPages.has(name);$("cal-dock").hidden=!calibrationPages.has(name);
  document.querySelectorAll("nav button").forEach(b=>{if((b as HTMLElement).dataset.go===name)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
  if(name==="markers")renderMarkers();if(name==="calibration")renderCalibrations();if(name==="sound"||name==="tune"||name==="export")render();
@@ -183,7 +191,16 @@ function go(name:string){if(!$(name)?.classList.contains("page"))return;
 }
 document.querySelectorAll<HTMLElement>("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go!));
 document.querySelector(".wordmark")!.addEventListener("click",e=>{e.preventDefault();go("tune")});
-function toggleTheme(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"dark":"light";$("theme").setAttribute("aria-label",document.documentElement.dataset.theme==="light"?"Tema gelap":"Tema cerah")}
+window.addEventListener("hashchange",()=>{const target=location.hash.slice(1);if(hashSafePages.has(target)&&target!==page)go(target,false)});
+function applyTheme(t:"dark"|"light"){
+ document.documentElement.dataset.theme=t;
+ set("theme",t==="light"?"☾":"☼");
+ $("theme").setAttribute("aria-label",t==="light"?"Tema gelap":"Tema cerah");
+ const meta=document.getElementById("theme-color");if(meta)meta.setAttribute("content",t==="light"?"#f5f4ed":"#111210");
+ try{localStorage.setItem("pandai-theme",t)}catch{}
+}
+try{const savedTheme=localStorage.getItem("pandai-theme");if(savedTheme==="light"||savedTheme==="dark")applyTheme(savedTheme)}catch{}
+function toggleTheme(){applyTheme(document.documentElement.dataset.theme==="light"?"dark":"light")}
 click("theme",toggleTheme);click("settings-theme",toggleTheme);
 function invalidate(keepPlaying=false){if(!keepPlaying){liveQueued=false;liveFitting=false}fitControls=null;if(currentRealized)previousRealized=currentRealized;currentRealized=null;invalidateTrial();invalidateResearch();set("realized-status","Requested response only · no current fit");calHeard.clear();calPaired=null;set("cal-preview-status","Calibration inactive · simulation only");if(!keepPlaying)player?.invalidateFit("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);debounce=0;result=null;renderSmartButtons();graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
 function snapshot(){history.push({z,ref,basis,parent,current});if(history.length>100)history.shift()}
@@ -232,8 +249,8 @@ function graph(id:string,rr=ref,zz=z,bb=basis,body:number|undefined=undefined){c
  const X=(f:number)=>32+318*Math.log(f/20)/Math.log(1000),Y=(v:number)=>6+(ht-27)*(hi-v)/(hi-lo);
  for(let v=lo;v<=hi;v+=10){svg.append(svgEl("line",{x1:"32",x2:"350",y1:String(Y(v)),y2:String(Y(v)),stroke:"var(--line)","stroke-width":".7"}));const t=svgEl("text",{x:"0",y:String(Y(v)+3)});t.textContent=v+" dB";svg.append(t)}
  for(const f of [20,100,1000,10000,20000]){const t=svgEl("text",{x:String(X(f)),y:String(ht-4),"text-anchor":f===20000?"end":f===20?"start":"middle"});t.textContent=f>=1000?f/1000+"k":String(f);svg.append(t)}
- for(const [y,color,dash]of [[b,"var(--muted)","4 4"],[a,"var(--accent)",""]] as const){svg.append(svgEl("polyline",{points:targetGrid.map((f,i)=>X(f)+","+Y(y[i])).join(" "),fill:"none",stroke:color,"stroke-width":"1.6","stroke-dasharray":dash}))}
- for(const [ys,color] of [[m,"var(--ink)"],[corrected,"#478be0"],[imported,"#9b7be0"]] as const){if(!ys)continue;let d="",open=false;ys.forEach((v,i)=>{if(v===null){open=false;return}d+=(open?"L":"M")+X(targetGrid[i])+" "+Y(v)+" ";open=true});svg.append(svgEl("path",{d,fill:"none",stroke:color,"stroke-width":"1.3"}))}
+ for(const [y,color,dash,w]of [[b,"var(--muted)","4 4","1.4"],[a,"var(--accent)","","2.0"]] as const){svg.append(svgEl("polyline",{points:targetGrid.map((f,i)=>X(f)+","+Y(y[i])).join(" "),fill:"none",stroke:color,"stroke-width":w,"stroke-dasharray":dash}))}
+ for(const [ys,color,op,w] of [[m,"var(--muted)","0.75","1.2"],[corrected,"#478be0","0.95","1.5"],[imported,"#9b7be0","1","1.4"]] as const){if(!ys)continue;let d="",open=false;ys.forEach((v,i)=>{if(v===null){open=false;return}d+=(open?"L":"M")+X(targetGrid[i])+" "+Y(v)+" ";open=true});svg.append(svgEl("path",{d,fill:"none",stroke:color,"stroke-opacity":op,"stroke-width":w}))}
  svg.setAttribute("aria-label","Reference, native FR, target and fitted corrected curves; source reference normalized at 1 kHz, control delta not renormalized. Export exact numeric data.")
 }
 function render(){set("current",items.find(x=>x.id===current)?.measurement.model??"Tiada IEM dipilih");set("context","JM-1 DF · "+ref.family+" · Pilot v1"+(items.find(x=>x.id===current)?.anchor?" · reviewed draft":scope(items.find(x=>x.id===current))?" · owner experimental":" · graph only"));set("sound-ref","JM-1 DF · "+ref.family);inp("sound-reference").value=ref.id;set("export-meta",ref.id+" · manual draft · reference aligned at 1 kHz before controls");
@@ -261,15 +278,18 @@ $("import-form").addEventListener("submit",async e=>{e.preventDefault();const op
  const id=crypto.randomUUID(),ownerDraft:OwnerDraft|undefined=quick?{schema:1,family:rig.family,raw:true,assumption:"owner-declared-compatible",referenceHash:selectedRef.curve.hash}:undefined;const draftAnchor=await ownerDraftAnchor(id,selectedRef,measurement,ownerDraft);if(op!==generation||page!=="import")return;const item:Item={id,measurement,environment,anchor:c.anchor,ownerDraft,draftAnchor,notes:"",review:c.anchor?review:undefined,referenceId:selectedRef.id,controls:initial,basis:sevenBasis,parent:null};
  await persist([...items,item],revisions);if(op!==generation)return;selectItem(item);($("import-form") as HTMLFormElement).reset();($("import-form").querySelector("details") as HTMLDetailsElement).open=false;rigNote();set("import-status","FR imported · "+c.state);go("tune");toast(c.anchor?"Owner reviewed draft only":draftAnchor?"Owner experimental FR · no verified environment":"Graph only · metadata or compatibility unresolved");if(ownerEligible()&&scope(item)){autoFitItem=current;startFit()}
  }catch(e){set("import-status",String(e))}});
-function selectItem(item:Item){inp("device-group").value=item.measurement.model;learningChoice=scope(item)?.environmentHash??"";snapshot();invalidate();invalidateSmart();autoFitItem=null;if(current!==item.id){calSelected=item.activeCalibrationId??null;calSession=null;markers=[];selected=null;set("marker-count","0")}current=item.id;ref=registry.find(r=>r.id===item.referenceId)!;z=item.controls;basis=item.basis;parent=item.parent;render();if(ownerEligible()&&scope(item)){autoFitItem=current;scheduleFit()}}
-function makeButton(text:string,fn:()=>unknown){const b=document.createElement("button");b.textContent=text;b.onclick=async()=>{try{await fn()}catch(e){toast(String(e))}};return b}
+function saveLastIem(id:string|null){try{if(id)localStorage.setItem("pandai-last-iem",id);else localStorage.removeItem("pandai-last-iem")}catch{}}
+function selectItem(item:Item){saveLastIem(item.id);inp("device-group").value=item.measurement.model;learningChoice=scope(item)?.environmentHash??"";snapshot();invalidate();invalidateSmart();autoFitItem=null;if(current!==item.id){calSelected=item.activeCalibrationId??null;calSession=null;markers=[];selected=null;set("marker-count","0")}current=item.id;ref=registry.find(r=>r.id===item.referenceId)!;z=item.controls;basis=item.basis;parent=item.parent;render();if(ownerEligible()&&scope(item)){autoFitItem=current;scheduleFit()}}
+function makeButton(text:string,fn:()=>unknown,cls=""){const b=document.createElement("button");b.textContent=text;if(cls)b.className=cls;b.onclick=async()=>{try{await fn()}catch(e){toast(String(e))}};return b}
 function renderItems(){const box=$("iem-list");box.replaceChildren();if(!items.length){const p=document.createElement("p");p.textContent="Tiada profil. Import FR untuk bermula.";box.append(p)}
  for(const i of items){const d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=i.measurement.model;const p=document.createElement("small");p.textContent=(i.anchor?"Reviewed experimental · ":i.draftAnchor?"Owner draft · ":"Graph only · ")+i.referenceId;
- d.append(h,p,makeButton("Tune",()=>{selectItem(i);go("tune")}),makeButton("Rename / notes",async()=>{const n=prompt("IEM name",i.measurement.model);if(!n?.trim())return;const notes=prompt("Notes",i.notes);if(notes===null)return;await persist(items.map(v=>v===i?{...v,measurement:{...v.measurement,model:n},notes}:v),revisions);renderItems()}),
+ const acts=document.createElement("div");acts.className="record-actions";
+ acts.append(makeButton("Tune",()=>{selectItem(i);go("tune")},"primary record-primary"),makeButton("Rename / notes",async()=>{const n=prompt("IEM name",i.measurement.model);if(!n?.trim())return;const notes=prompt("Notes",i.notes);if(notes===null)return;await persist(items.map(v=>v===i?{...v,measurement:{...v.measurement,model:n},notes}:v),revisions);renderItems()}),
  makeButton("Apply saved My Sound",async()=>{const options=revisions.filter(v=>equalAnchor(v.anchor,i.anchor)||ownerEligible()&&!!scope(i)&&v.profile.referenceId===i.referenceId&&v.profile.referenceHash===registry.find(r=>r.id===i.referenceId)?.curve.hash);if(!options.length){toast("No compatible saved My Sound");return}
  const pick=options.length===1?"1":prompt("Choose a compatible draft by number:\n"+options.map((v,k)=>(k+1)+". "+v.name+" · "+v.profile.at).join("\n"),String(Math.max(0,options.findIndex(x=>x.profile.id===parent))+1));if(pick===null)return;
  const sound=options[Number(pick)-1];if(!sound)throw Error("Invalid target selection");if(!confirm("Apply "+sound.name+" as manual draft? No calibration transfer or automatic playback."))return;const r=registry.find(r=>r.id===i.referenceId)!;const p=equalAnchor(sound.anchor,i.anchor)?(await prepareNativeAutoEq(sound,i.anchor,r,i.measurement,i.review,true)).profile:await restoreProfile(JSON.stringify(sound.profile),[r]);if(!equalAnchor(sound.anchor,i.anchor)&&(!ownerEligible()||!scope(i)))throw Error("Owner draft unavailable");const next={...i,controls:migrateSeven(p.controls),basis:sevenBasis,parent:p.id,activeCalibrationId:null};await persist(items.map(v=>v===i?next:v),revisions);selectItem(next);autoFitItem=current;startFit();go("tune")}),
- makeButton("Delete",async()=>{if(!confirm("Delete IEM and linked environment associations?"))return;await persist(items.filter(v=>v!==i),revisions.map(v=>equalAnchor(v.anchor,i.anchor)&&!items.some(k=>k!==i&&equalAnchor(k.anchor,i.anchor))?{...v,anchor:null}:v));if(current===i.id){current=null;invalidate()}history=[];renderItems()}));box.append(d)}
+ makeButton("Delete",async()=>{if(!confirm("Delete IEM and linked environment associations?"))return;await persist(items.filter(v=>v!==i),revisions.map(v=>equalAnchor(v.anchor,i.anchor)&&!items.some(k=>k!==i&&equalAnchor(k.anchor,i.anchor))?{...v,anchor:null}:v));if(current===i.id){current=null;saveLastIem(null);invalidate()}history=[];renderItems()},"danger"));
+ d.append(h,p,acts);box.append(d)}
 }
 function scheduleFit(){
  if(!current||autoFitItem!==current||!scope(items.find(i=>i.id===current)))return;
@@ -301,7 +321,23 @@ function startFit(){
  w.postMessage({revision:rev,calibration,domain:{ref,measurement:item.measurement,controls:submittedControls,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft},options:{fs,slots:10,mixed:false,budget:6500}});
 }
 click("fit",()=>{autoFitItem=current;startFit()});
-function renderDiagnostics(){($("generic-peq") as HTMLButtonElement).disabled=liveQueued||liveFitting||!currentRealized?.triage||!currentRealized?.feasible;set("diag",result?JSON.stringify({authorized:false,fs:fitFs,controls:fitControls??z,requestedControls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result,realized:currentRealized},null,2):"Tiada fit terkini. Neutral playback tersedia; EQ memerlukan FR serasi.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
+function renderDiagnostics(){
+ ($("generic-peq") as HTMLButtonElement).disabled=liveQueued||liveFitting||!currentRealized?.triage||!currentRealized?.feasible;
+ const sum=$("diag-summary");sum.replaceChildren();
+ if(result){
+  const stats:[string,string][]=[
+   ["Filters",result.filters.length+" / 10"],
+   ["WRMS error",result.metrics.wrms.toFixed(3)+" dB"],
+   ["Max residual",result.metrics.max.toFixed(3)+" dB"],
+   ["Preamp",result.headroom.preampDb.toFixed(2)+" dB"],
+   ["Sample rate",fitFs+" Hz"],
+   ["Status",result.triage?"Triage pass":result.feasible?"Approximate":"Infeasible"]
+  ];
+  for(const [k,v] of stats){const card=document.createElement("div");card.className="diag-stat";const sm=document.createElement("small");sm.textContent=k;const st=document.createElement("strong");st.textContent=v;card.append(sm,st);sum.append(card)}
+ }
+ set("diag",result?JSON.stringify({authorized:false,fs:fitFs,controls:fitControls??z,requestedControls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result,realized:currentRealized},null,2):"Tiada fit terkini. Neutral playback tersedia; EQ memerlukan FR serasi.");
+ for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result
+}
 function download(name:string,t:string){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download=name;a.click();window.setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 for(const id of ["diagnostic-export","diagnostic-export2"])click(id,()=>{if(result)download("PandaiEQ-diagnostic.json",JSON.stringify({authorized:false,reference:ref.id,referenceHash:ref.curve.hash,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,environmentHash:items.find(i=>i.id===current)?.anchor?.environmentHash,fs:fitFs,controls:fitControls??z,requestedControls:z,result,realized:currentRealized},null,2))});
 click("txt",()=>download("PandaiEQ-"+ref.family+"-Target.txt",renderText(targetGrid,target(ref,z,basis))));
@@ -324,7 +360,8 @@ click("project",async()=>{const v=revisions.find(v=>v.profile.id===parent);const
 click("project-export",()=>{if(projected){download("PandaiEQ-experimental-"+projected.destination.referenceId+".json",JSON.stringify(projected,null,2));download("PandaiEQ-experimental-"+projected.destination.referenceId+" Target.txt",projected.txt)}});
 inp("restore-file").onchange=async()=>{const f=inp("restore-file").files?.[0];if(!f)return;const op=generation;try{if(f.size>32*1024*1024)throw Error("Backup too large");const raw=await f.text();const v=JSON.parse(raw);if(v.schema===3){const p=await restoreProfile(JSON.stringify(v.profile),registry);if(v.autoApply!==false||(!isPilot(p.basis)&&!isSeven(p.basis))||v.basisVersion!==undefined&&v.basisVersion!==p.basis.version||v.targetHash!==undefined&&v.targetHash!==p.targetHash||v.grid!==undefined&&(v.grid.version!=="log48-v1"||v.grid.points!==480))throw Error("Unsupported profile");if(v.csvHash!==undefined){const f=await portableFiles(registry.find(r=>r.id===p.referenceId)!,p,null);if(v.csvHash!==f.metadata.csvHash||v.normalization!==f.metadata.normalization||v.validationStatus!==f.metadata.validationStatus)throw Error("Target metadata mismatch")}const hash=await fingerprint(v.environment??null);const a=v.anchor&&hash===v.anchor.environmentHash&&v.anchor.referenceId===p.referenceId&&v.anchor.referenceHash===p.referenceHash&&items.some(i=>equalAnchor(i.anchor,v.anchor))?v.anchor:null;if(op!==generation)return;const item={name:"Imported manual preference",profile:p,anchor:a};if(revisions.some(x=>x.profile.id===p.id))throw Error("Revision already exists");await persist(items,[...revisions,item]);install(item)}else if(v.schema===1){const p=await restoreProfile(raw,registry);if(!isPilot(p.basis)&&!isSeven(p.basis))throw Error("Unsupported basis");if(op!==generation)return;const item={name:"Imported legacy",profile:p,anchor:null};await persist(items,[...revisions,item]);install(item)}else{const {ii,ss,oo,bb}=await decodeLibrary(v);if(op!==generation||!confirm("Replace MVP library, including the prior documented owner reviews? Only restore your own trusted backup. No automatic playback or conversion. Legacy snapshots are preserved."))return;await persist(ii,ss,oo,bb);deletedObservations=null;current=null;history=[];invalidate();render()}set("restore-status","Restored locally; no automatic apply")}catch(e){set("restore-status",String(e))}};
 inp("target-text").onchange=async()=>{const f=inp("target-text").files?.[0];if(!f)return;try{if(f.size>4*1024*1024)throw Error("Target too large");importedTarget=await parseFR(await f.text());set("target-text-status","Imported target · graph only (ungu / purple). No rig inferred.");go("sound")}catch(e){set("target-text-status",String(e))}};
-try{const lib=await readLibrary();if(lib){const {digest,...data}=lib;if(await sha(JSON.stringify(data))!==digest)throw Error("Library integrity mismatch");const {ii,ss,oo,bb}=await decodeLibrary(lib);items=ii;revisions=ss;observations=oo;bodyRevisions=bb;libraryRevision=lib.revision;}
+try{const lib=await readLibrary();if(lib){const {digest,...data}=lib;if(await sha(JSON.stringify(data))!==digest)throw Error("Library integrity mismatch");const {ii,ss,oo,bb}=await decodeLibrary(lib);items=ii;revisions=ss;observations=oo;bodyRevisions=bb;libraryRevision=lib.revision;
+ try{const lastId=localStorage.getItem("pandai-last-iem"),lastItem=lastId?items.find(x=>x.id===lastId):undefined;if(lastItem){current=lastItem.id;ref=registry.find(r=>r.id===lastItem.referenceId)??ref;z=lastItem.controls;basis=lastItem.basis;parent=lastItem.parent;inp("device-group").value=lastItem.measurement.model;learningChoice=scope(lastItem)?.environmentHash??"";if(ownerEligible()&&scope(lastItem))autoFitItem=current}}catch{}}
  else {const old=await readActive() as {profile:Profile}|null;if(old?.profile){const p=await restoreProfile(JSON.stringify(old.profile),registry);if(isPilot(p.basis)||isSeven(p.basis))await persist([],[{name:"Legacy profile — environment unknown",profile:p,anchor:null}])}}}catch(e){toast("Library not loaded: "+String(e))}
 let audioRevision=0,duration=0;
 function disabled(id:string,v:boolean){($<HTMLButtonElement>(id)).disabled=v}
@@ -332,7 +369,7 @@ function renderPlayer(){
  const on=ownerEligible(),p=player?.snapshot,hasFit=!!player?.preparedIdentity,applied=p?.conditionIdentity;
  const state=p?.state??"muted",active=state==="playing",matching=applied===currentRealized?.identity;
  $("player-sub").dataset.sourceStarts=String(p?.sourceStarts??0);$("player-sub").dataset.appliedIdentity=applied??"";$("player-sub").dataset.appliedLatencyMs=String(p?.appliedLatencyMs??0);
- set("player-sub",page==="blind-study"?(state==="playing"?"Blind · playing":"Blind · muted"):!on?"Audio blocked · offline decode":active?(p?.bypass?"EQ bypass · unmatched":applied?.startsWith("neutral:")?"Neutral diagnostic":matching?"Applied EQ · "+p!.sampleRate+" Hz":applied===researchFit?.identity?"Mid Body · experimental":"Previous / alternative checked EQ"):state==="tone"?"Short test tone":audioBusy||state==="transition"?"Checking / transition…":hasFit?(player?.preparedIdentity?.startsWith("neutral:")?"Neutral checked · muted":"Checked bank · muted"):"Muted · "+(p?.reason??"ready to prepare"));
+ set("player-sub",page==="blind-study"?(state==="playing"?"Blind · playing":"Blind · muted"):!on?"Audio blocked · offline decode":active?(p?.bypass?"EQ bypass · unmatched":applied?.startsWith("neutral:")?"Neutral diagnostic":matching?"Applied EQ · "+p!.sampleRate+" Hz":applied===researchFit?.identity?"Mid Body · experimental":"Previous / alternative checked EQ"):state==="tone"?"Short test tone":audioBusy||state==="transition"?"Checking / transition…":hasFit?(player?.preparedIdentity?.startsWith("neutral:")?"Neutral checked · muted":"Checked bank · muted"):"Muted · "+(p?.reason==="Muted"?"ready":p?.reason??"ready"));
  set("listen-notice","Mulakan dengan hardware volume rendah. Audio diperiksa pada sample rate sebenar; bukan ukuran SPL.");
  disabled("play-owner",page==="blind-study"||!on||!musicFile||audioBusy||(!active&&(checkingFit||!!worker))||state==="transition"||state==="tone");
  set("play-owner",active?"Ⅱ":"▶");$("play-owner").setAttribute("aria-label",!on?"Playback blocked":active?"Pause":"Play");$("play-owner").title=!on?"Playback blocked":active?"Pause":"Play";
@@ -381,7 +418,7 @@ async function toggleOwner(){await ownerAction(async()=>{
   while(performance.now()<deadline){
    if(playbackRev!==ownerAudioRev||guard.current()!==requested||player!==p||document.hidden)return;
    if(!checkingFit&&fitPlayable()&&currentRealized!.fs===p.sampleRate&&p.preparedIdentity===currentRealized!.identity)break;
-   if(!worker&&!checkingFit&&currentRealized&&(!result?.feasible||$("realized-status").textContent?.startsWith("New fit not applied")))throw Error("EQ fit or audio check failed; use neutral playback or review diagnostics");
+   if(!worker&&!checkingFit&&(!currentRealized||!result?.feasible||$("realized-status").textContent?.startsWith("New fit not applied")))throw Error("EQ fit or audio check failed; use neutral playback or review diagnostics");
    await new Promise(resolve=>setTimeout(resolve,30));
   }
   if(!fitPlayable()||p.preparedIdentity!==currentRealized!.identity||currentRealized!.fs!==p.sampleRate)throw Error("Current EQ not ready; check diagnostics");
@@ -437,7 +474,7 @@ function renderSmartButtons(){
  ($("smart-cancel") as HTMLButtonElement).disabled=!smartBusy;
 }
 function invalidateSmart(force=false){
- allSmart={};smartKey="";smartBatch=false;
+ allSmart={};smartKey="";smartFitId="";smartBatch=false;
  smartRev++;clearTimeout(smartTimer);
  if(force||smartBusy){smartWorker?.terminate();smartWorker=null;smartReady=false}
  smartBusy=false;smartChoices=[];smartAt=0;set("smart-metrics","");set("smart-copy","Import music and calculate a current fit. Manual loop always available.");renderSmartButtons();
@@ -449,28 +486,34 @@ function showSuggestion(){
 function queueSmart(){
  const audio=decodedAudio,item=items.find(x=>x.id===current),fit=result,identity=fitId;
  if(!audio||!item||!scope(item)||!fit?.feasible||!identity||audio.sampleRate!==fitFs)return;
- const key=[audioRevision,item.id,fitFs].join(":");
+ const key=[audioRevision,item.id,fitFs,currentRealized?.bankHash??identity].join(":");
  if(smartKey===key&&(smartBusy||Object.keys(allSmart).length))return;
  if(smartBusy)return;
- smartKey=key;smartBatch=true;smartBusy=true;const r=++smartRev;
+ smartKey=key;smartFitId=identity;smartBatch=true;smartBusy=true;const r=++smartRev;
  const w=smartWorker??new Worker(new URL("../workers/listen.ts",import.meta.url),{type:"module"});smartWorker=w;
  set("smart-copy","Preparing seven control excerpts locally…");renderSmartButtons();
  const fail=()=>{if(smartRev===r){invalidateSmart(true);set("smart-copy","Automatic analysis unavailable · manual loop available")}};
  smartTimer=window.setTimeout(fail,180000);w.onerror=fail;
  w.onmessage=e=>{if(smartRev!==r||w!==smartWorker||audio!==decodedAudio)return;clearTimeout(smartTimer);smartBusy=false;smartBatch=false;if(!e.data.batch){fail();return}
   smartReady=true;allSmart=e.data.batch;const ready=Object.values(allSmart).filter(x=>x.result?.selected.length).length;
-  set("smart-metrics",ready+"/7 controls with useful excerpts · STFT "+e.data.analysisMs.toFixed(0)+" ms · fitted snapshot at import/preparation");
+  set("smart-metrics",ready+"/7 controls with useful excerpts · STFT "+e.data.analysisMs.toFixed(0)+" ms · fitted snapshot");
   chooseSmart(val("smart-control"));renderSmartButtons()
  };
  const channels=smartReady?undefined:Array.from({length:audio.numberOfChannels},(_,i)=>audio.getChannelData(i).slice());
  w.postMessage({revision:r,channels,fs:fitFs,all:true,duration:12,bankA:fit.filters,domain:{ref,measurement:item.measurement,controls:z,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft}},channels?.map(x=>x.buffer)??[]);
 }
-function chooseSmart(name:string){smartChoices=allSmart[name]?.result?.selected??[];smartAt=0;if(smartChoices.length)showSuggestion();else set("smart-copy",allSmart[name]?"No useful fitted contrast · manual loop available":"Waiting for automatic analysis · manual loop available");renderSmartButtons()}
+function chooseSmart(name:string){
+ if(name==="Calibration check"){smartChoices=[];smartAt=0;set("smart-copy","Choose a feasible paired calibration draft, then press Find suitable excerpt.");renderSmartButtons();return}
+ smartChoices=(smartFitId===fitId?allSmart[name]?.result?.selected:undefined)??[];smartAt=0;
+ if(smartChoices.length)showSuggestion();
+ else set("smart-copy",smartFitId===fitId&&allSmart[name]?"No useful fitted contrast · manual loop available":smartBatch?"Waiting for automatic analysis · manual loop available":"Fit changed · press Find suitable excerpt for updated ranking.");
+ renderSmartButtons()
+}
 function requestSuggestion(){
  if(smartBusy){set("smart-copy","Automatic analysis in progress · wait or cancel");return}
  const audio=decodedAudio,item=items.find(x=>x.id===current),fit=result,identity=fitId;
  if(!audio||!scope(item)||!fit?.feasible||!identity||audio.sampleRate!==fitFs)throw Error("Current compatible numerical fit and matching-rate music required");
- const control=val("smart-control") as Control,duration=Number(val("smart-duration"));if(duration===12&&allSmart[control]?.result){chooseSmart(control);return}
+ const control=val("smart-control") as Control,duration=Number(val("smart-duration"));if(control!=="Calibration check"&&duration===12&&smartFitId===identity&&allSmart[control]?.result){chooseSmart(control);return}
  const r=smartRev+1;invalidateSmart();smartRev=r;smartBusy=true;renderSmartButtons();set("smart-copy","Analyzing locally in worker…");
  let bankA=fit.filters,bankB,bracket;
  if(control==="Calibration check"){
@@ -594,7 +637,7 @@ for(const [label,index] of [["a",0],["b",1]] as const)click("study-"+label,async
  const id=t.ordered[index],c=p.matchIdentities.indexOf(id);if(c<0)throw Error("Stale trial");
  clearTimeout(heardTimer);await ownerAction(async()=>{await p.setCondition(c===0?"A":"B");if(p.snapshot.state!=="playing")await p.play()});
  if(trial!==t||p!==player)throw Error("Trial changed");
- set("blind-state","Playing "+label.toUpperCase()+" · compare same excerpt");heardTimer=window.setTimeout(()=>{if(trial===t&&player===p&&p.snapshot.state==="playing"&&p.conditionIdentity===id&&!document.hidden){heard.add(id);blindButtons()}},1000);
+ set("blind-state","Playing "+label.toUpperCase()+" · dengar ≥1 s untuk setiap A & B sebelum mengundi");heardTimer=window.setTimeout(()=>{if(trial===t&&player===p&&p.snapshot.state==="playing"&&p.conditionIdentity===id&&!document.hidden){heard.add(id);blindButtons();set("blind-state",t.pair.every(x=>heard.has(x))?"Kedua-dua A & B telah didengar · pilih undian atau ulang.":"Playing "+label.toUpperCase()+" · dengar pilihan satu lagi ≥1 s untuk buka undian.")}},1000);
 });
 function recordFeedback(feature:FeedbackFeature,outcome:OwnerFeedback["outcome"],comment:string,vote?:OwnerFeedback["vote"]){
  const p=player?.snapshot;saveOwnerFeedback(localStorage,{schema:1,at:new Date().toISOString(),feature,outcome,comment,qualified:false,diagnostics:{sampleRate:p?.sampleRate??null,softwareChecked:!!p?.softwareCheck,fitFeasible:result?.feasible??null,fitTriage:result?.triage??null,bands:result?.filters.length??null,rig:items.find(x=>x.id===current)?.measurement.rig?.family??null,basis:player?.preparedIdentity===researchFit?.identity?"body-experiment-v1":basis.version,comparison:p?.levelMatch??null,state:p?.state??"muted",volume:p?.volume??null,physicalOutputValidated:false},...(vote?{vote}:{})});renderFeedback()
@@ -611,8 +654,8 @@ for(const [id,vote] of [["vote-a","A"],["vote-b","B"],["vote-tie","tie"]] as con
  const op=generation,group=observations.find(o=>o.unitId===item.id&&equalAnchor(o.anchor,chosen.anchor))?.deviceGroup??item.measurement.model;
  try{const o=await draftObservation(ref,controls,chosen,{profileRevision:null,deviceGroup:group,unitId:item.id,excerptHash:t.excerptHash,consent:true,comparison:{trialId:t.id,vote,repeat:!!t.repeatOf},confidence});
  if(op!==generation||items.find(i=>i.id===current)!==item)return;
- await persist(items,revisions,[...observations,o]);set("blind-state","Vote saved · chosen tuning added to personal learning. Prepare hidden repeat or return.")
- }catch(e){toast("Vote retained; learning observation not saved: "+String(e))}
+ await persist(items,revisions,[...observations,o]);renderEvidence();set("blind-state","Vote saved · chosen tuning added to personal learning. Prepare hidden repeat or return.")
+ }catch(e){set("blind-state","Vote retained; learning observation not saved: "+String(e));toast("Vote retained; learning observation not saved: "+String(e))}
 });
 click("study-skip",()=>{if(trial&&ownerEligible())recordFeedback("A/B preference","Unsure","",{vote:"skip",confidence:"low",repeat:!!trial.repeatOf,trialId:trial.id,repeatOf:trial.repeatOf,chosen:"skip"});stopOwner();invalidateTrial();go("listen")});
 for(const [button,outcome] of [["feedback-pass","Pass"],["feedback-fail","Fail"],["feedback-unsure","Unsure"]] as const)click(button,()=>{recordFeedback(val("feedback-feature") as FeedbackFeature,outcome,val("feedback-note").trim());inp("feedback-note").value="";toast("Recorded locally · unqualified")});
@@ -694,7 +737,7 @@ click("body-fit",()=>{
  w.onerror=()=>{if(researchWorker===w){invalidateResearch();set("body-status","Research worker error")}};
  w.onmessage=async e=>{if(researchWorker!==w||rev!==researchGeneration)return;w.terminate();researchWorker=null;
  if(e.data.error){set("body-status",e.data.error);return}
- try{const v=await captureFit({iemId:i.id,measurementHash:i.measurement.curve.hash,anchor:a,basisVersion:bodyBasis,calibrationBinding:null,fs,requestId:"body:"+rev+":"+b},e.data.result,e.data.exportRows);if(rev!==researchGeneration)return;researchFit=v;researchResult=e.data.result;let delta="";if(currentRealized){try{const d=compareExperimentalBody(currentRealized,v);delta=" · "+(d.reason??("realized delta "+d.centeredPeakDb.toFixed(2)+" dB"))}catch{}}set("body-status",v.bank.length+"/10 filters · "+e.data.result.metrics.wrms.toFixed(3)+" dB WRMS · "+(v.triage?"numerical draft":"fit needs review")+delta+" · not applied")}catch(err){set("body-status",String(err))}
+ try{const v=await captureFit({iemId:i.id,measurementHash:i.measurement.curve.hash,anchor:a,basisVersion:bodyBasis,calibrationBinding:null,fs,requestId:"body:"+rev+":"+b},e.data.result,e.data.exportRows);if(rev!==researchGeneration)return;researchFit=v;researchResult=e.data.result;let delta="";if(currentRealized){try{const d=compareExperimentalBody(currentRealized,v);delta=" · "+(d.reason??("realized delta "+d.centeredPeakDb.toFixed(2)+" dB"))}catch(cmpErr){delta=" · comparison unavailable ("+String(cmpErr instanceof Error?cmpErr.message:cmpErr)+")"}}set("body-status",v.bank.length+"/10 filters · "+e.data.result.metrics.wrms.toFixed(3)+" dB WRMS · "+(v.triage?"numerical draft":"fit needs review")+delta+" · not applied")}catch(err){set("body-status",String(err))}
  };
  w.postMessage({revision:rev,domain:{ref,measurement:i.measurement,controls:legacySix(z),basis:pilot,review:i.review,ownerDraft:i.anchor?undefined:i.ownerDraft,body:b},options:{fs,slots:10,mixed:false,budget:6500}})
 });
@@ -710,7 +753,7 @@ click("body-smart",()=>{
 });
 click("body-save",async()=>{if(bodyRevisions.length>=200)throw Error("Research revision limit");const op=researchGeneration,v=await bodyProfile(ref,legacySix(z),bodyGain,null,items.find(i=>i.id===current)?.anchor??null);if(op!==researchGeneration)return;await persist(items,revisions,observations,[...bodyRevisions,v]);renderBody()});
 click("body-export",async()=>{const op=researchGeneration,v=await bodyProfile(ref,legacySix(z),bodyGain,null,items.find(i=>i.id===current)?.anchor??null);if(op!==researchGeneration)return;download("PandaiEQ-Body-experimental.txt",renderText(targetGrid,bodyTarget(ref,legacySix(z),bodyGain)));download("PandaiEQ-Body-experimental.json",JSON.stringify(v,null,2))});
-setFreq(1000);loopRender();render();renderDiagnostics();renderPlayer();go("tune");document.documentElement.dataset.ready="true";
+setFreq(1000);loopRender();render();renderDiagnostics();renderPlayer();const bootHash=location.hash.slice(1);go(hashSafePages.has(bootHash)?bootHash:"tune",false);document.documentElement.dataset.ready="true";
 
 void registration.then(reg=>{
  if(!reg)return;
