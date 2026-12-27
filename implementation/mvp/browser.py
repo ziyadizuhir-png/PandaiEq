@@ -492,7 +492,7 @@ def owner_ui(p,ctx):
     expect(p.locator("#tune")).to_be_visible();expect(p.locator("#slider-2")).to_have_value("1.5")
     d=fit_wait(p);assert d["controls"][2]==1.5,d
     expect(p.locator("#realized-status")).to_contain_text("fit checked",timeout=45000);p.locator("#play-owner").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ")
-    p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("[data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
+    p.locator("#dock-stop").click();go(p,"tune");p.locator("[data-go=settings]").first.click();p.locator("#settings [data-go=feedback]").click();p.locator("#feedback-note").fill("Synthetic UI automation");p.locator("#feedback-pass").click()
     expect(p.locator("#feedback-count")).to_contain_text("3 local")
     flags=json.loads(p.locator("#owner-checks").text_content())
     assert flags["audioEnabled"] and flags["neutralEnabled"] and flags["runtimeChecksRequired"] and not flags["scientificQualificationEnabled"] and not flags["physicalOutputValidated"] and "productionEligible" not in flags,flags
