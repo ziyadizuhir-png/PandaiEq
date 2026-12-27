@@ -267,6 +267,30 @@ def target_import(p,ctx):
     assert d["authorized"] is False and d["controls"][1]==2 and len(d["filters"])<=10
     return {"unannotatedGraphOnly":True,"profileRoundtrip":True,"explicitNativeTargetDraft":True}
 
+def calibration_workflow(p,ctx):
+    load(p);import_iem(p,"Synthetic calibration unit","5128")
+    p.locator("#fit").click();base=fit_wait(p)
+    assert base["triage"] and base["authorized"] is False
+    p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.locator("#enter-sweep").click()
+    p.locator("#manual").click();p.locator("#freq-input").fill("3000");p.locator("#freq-input").dispatch_event("change")
+    p.locator("[data-mark=Peak]").click();p.locator("#sweep [data-go=markers]").click()
+    p.locator("#refine").click()
+    for id,v in [("lower","2400"),("center","3000"),("upper","3700")]:p.locator("#"+id).fill(v)
+    p.locator("#cut").evaluate("e=>{e.value=-2;e.dispatchEvent(new Event('input'))}")
+    p.locator("#repeat").click();p.locator("#repeat-cut").fill("-1.5");p.locator("#reseat").check()
+    p.locator("#compare-brackets").click();expect(p.locator("#repeat-outcome")).to_contain_text("simulated-consistent")
+    p.locator("#calmusic [data-go=calresult]").click();p.locator("#save-cal-draft").click()
+    expect(p.locator("#cal-saved")).to_contain_text("silent draft")
+    p.locator("#cal-saved").get_by_text("Preview paired fit").click()
+    d=fit_wait(p);expect(p.locator("#cal-preview-status")).to_contain_text("NOT applied")
+    assert d["filters"]==base["filters"]
+    set_slider(p,1,.5);fit_wait(p);expect(p.locator("#cal-preview-status")).to_contain_text("NOT applied")
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");go(p,"iems")
+    p.locator(".record").filter(has_text="Synthetic calibration unit").get_by_text("Tune",exact=True).click()
+    p.locator("#tune [data-go=calibration]").click();expect(p.locator("#cal-saved")).to_contain_text("silent draft")
+    p.screenshot(path=str(OUT/"calibration-silent.png"),full_page=True)
+    return {"savedRestored":True,"pairedPreviewOnly":True,"audioBlocked":True,"subjectiveValidation":False}
+
 def lifecycle(p,ctx):
     load(p)
     x=p.evaluate((HERE/"browser-player.js").read_text())
@@ -314,7 +338,7 @@ def update_cache(p,ctx):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("calibration",calibration_workflow),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))
