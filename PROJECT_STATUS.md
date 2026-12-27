@@ -1,7 +1,7 @@
 # Preference Learning and main integration — 27 Dec 2026
 - Seven-control personal learning enabled: consented current-fit observations or eligible A/B choices, device-group median then equal-group median, native matching environment/reference only. Simple FR uses a single-IEM draft anchor; reviewed identical environment may contribute multiple models. No scientific qualification is inferred from audition. Candidate acceptance creates a separate My Sound revision, not an automatic change to current EQ. Legacy six evidence and independent research basis remain separate.
 - Bug fixes: unavailable candidate actions; six-only estimator; item-scoped FR rejected by observation capture; stale/duplicate fit evidence; selected Smart Loop before first Play not applied; stale six-control UI text. Tests cover isolated domains, duplicates, per-device weighting, seven-control values and candidate save/restore. Blind votes tie/skip do not contribute.
-- Local regression 41/41, app build/static, WP16 checks passed. Browser CI pending. Main becomes deployment source on merge. Physical/digital hardware, cross-device perceptual transfer and scientific qualification remain unverified.
+- Local regression 41/41, app build/static, WP16 checks passed. Chromium CI 16/16 passed ([run 52083257568](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52083257568)); PR #5 and PR #7 merged to main (squash merge 3f7edaff8be101362aa52d3201ca01e505cfef21). Main is the deployment source. No open PR remains. Deployment of this checkpoint requires the main workflow to succeed. Physical/digital hardware, cross-device perceptual transfer and scientific qualification remain unverified.
 
 ## Earlier status
 # Audio availability — 27 Dec 2026
