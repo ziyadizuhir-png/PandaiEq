@@ -291,6 +291,41 @@ def calibration_workflow(p,ctx):
     p.screenshot(path=str(OUT/"calibration-silent.png"),full_page=True)
     return {"savedRestored":True,"pairedPreviewOnly":True,"audioBlocked":True,"subjectiveValidation":False}
 
+def smart_listening(p,ctx):
+    load(p);import_iem(p,"Synthetic segment test","5128");p.locator("#fit").click();fit_wait(p)
+    p.locator("#dock [data-go=listen]").click()
+    fs=48000;t=np.arange(fs*24)/fs
+    # Synthetic analysis tones, no music or physical output. Quieter broadband
+    # segments compete with louder narrow-band signals and silence.
+    x=np.where(t<6,.65*np.sin(2*np.pi*300*t),np.where(t<18,.15*(np.sin(2*np.pi*300*t)+np.sin(2*np.pi*2000*t)),0))
+    buf=io.BytesIO()
+    with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
+    p.locator("#music").set_input_files({"name":"synthetic-spectrum.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
+    expect(p.locator("#track-label")).to_contain_text("24.00 s")
+    p.locator("#smart-control").select_option("Warmth");p.locator("#smart-duration").select_option("6")
+    # Cancellation in same browser task before any worker reply can be handled.
+    p.evaluate("()=>{document.querySelector('#suggest').click();document.querySelector('#smart-cancel').click()}")
+    expect(p.locator("#smart-copy")).to_contain_text("Cancelled");expect(p.locator("#accept-loop")).to_be_disabled()
+    start=time.perf_counter();p.locator("#suggest").click()
+    expect(p.locator("#smart-copy")).to_contain_text("offline ranking only",timeout=35000)
+    elapsed=(time.perf_counter()-start)*1000;metrics=p.locator("#smart-metrics").inner_text()
+    expect(p.locator("#accept-loop")).to_be_enabled()
+    # Suggested loop never applied until explicitly accepted.
+    expect(p.locator("#loop-start")).to_have_value("0")
+    p.locator("#accept-loop").click();locked=p.locator("#loop-status").inner_text()
+    expect(p.locator("#loop-start")).to_be_disabled();expect(p.locator("#accept-loop")).to_be_disabled()
+    p.locator("#suggest").click();expect(p.locator("#smart-copy")).to_contain_text("current loop locked",timeout=35000)
+    assert p.locator("#loop-status").inner_text()==locked
+    p.locator("#keep-loop").click();assert p.locator("#loop-status").inner_text()==locked
+    p.locator("#lock-loop").click();expect(p.locator("#loop-start")).to_be_enabled()
+    # An edit while a recommendation is in progress invalidates the result.
+    p.evaluate("()=>{document.querySelector('#suggest').click();const s=document.querySelector('#slider-1');s.value=1;s.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(p.locator("#accept-loop")).to_be_disabled()
+    p.locator("#dock [data-go=tune]").click();fit_wait(p)
+    p.locator("#dock [data-go=listen]").click();expect(p.locator("#accept-loop")).to_be_disabled()
+    p.screenshot(path=str(OUT/"smart-listening-silent.png"),full_page=True)
+    return {"elapsedMs":elapsed,"metrics":metrics,"cancelAndStale":True,"manualLockPreserved":True,"synthetic":True,"ownerListening":False}
+
 def lifecycle(p,ctx):
     load(p)
     x=p.evaluate((HERE/"browser-player.js").read_text())
@@ -338,7 +373,7 @@ def update_cache(p,ctx):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("calibration",calibration_workflow),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("calibration",calibration_workflow),("smart_listening",smart_listening),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))

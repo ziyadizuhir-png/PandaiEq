@@ -9,6 +9,8 @@ import {CandidatePlayer} from "../audio/player.ts";
 import {makeCalibration,restoreCalibration,estimateShape,validateBracket,equalBinding} from "../domain/calibration.ts";
 import type {CalibrationRecord,CalibrationBinding,Bracket} from "../domain/calibration.ts";
 import {stimulus} from "../audio/stimulus.ts";
+import type {Suggestion,Control} from "../dsp/smart-listening.ts";
+import type {pairedCalibration} from "../dsp/calibration-fit.ts";
 import {RevisionGuard,readLibrary,writeLibrary,readActive} from "../storage/profiles.ts";
 import {response} from "../dsp/biquad.ts";
 import {fingerprint,inspectEnvironment,equalAnchor,projectSound,restoreMeasurement} from "../domain/environment.ts";
@@ -59,6 +61,8 @@ async function decodeLibrary(raw:any){
 }
 
 const guard=new RevisionGuard<FitResult>();let worker:Worker|null=null,result:FitResult|null=null,fitTimer=0,debounce=0,autoFitItem:string|null=null;
+let calPaired:ReturnType<typeof pairedCalibration>|null=null;
+let smartWorker:Worker|null=null,smartReady=false,smartBusy=false,smartRev=0,smartTimer=0,smartChoices:Suggestion[]=[],smartAt=0;
 let player:CandidatePlayer|null=null, fitFs=48000, fitId:string|null=null, musicFile:File|null=null, decodedAudio:AudioBuffer|null=null;
 let calSession:{binding:CalibrationBinding;baseline:string}|null=null,calObs:Bracket[]=[],calKind:"Peak"|"Dip"="Peak",calSelected:string|null=null;
 let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number;kind:string}[]=[],selected:string|null=null;
@@ -79,7 +83,7 @@ document.querySelectorAll<HTMLElement>("[data-go]").forEach(b=>b.onclick=()=>go(
 document.querySelector(".wordmark")!.addEventListener("click",e=>{e.preventDefault();go("tune")});
 function toggleTheme(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"dark":"light";$("theme").setAttribute("aria-label",document.documentElement.dataset.theme==="light"?"Tema gelap":"Tema cerah")}
 click("theme",toggleTheme);click("settings-theme",toggleTheme);
-function invalidate(){set("cal-preview-status","Calibration inactive · simulation only");player?.stop("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);result=null;graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
+function invalidate(){invalidateSmart();calPaired=null;set("cal-preview-status","Calibration inactive · simulation only");player?.stop("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);result=null;renderSmartButtons();graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
 function snapshot(){history.push({z,ref,basis,parent,current});if(history.length>100)history.shift()}
 const names=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air"],desc=["Overall balance","Tambahan · 105 Hz","Body · 300 Hz","Presence · 2 kHz","Detail · 5 kHz","Upper · 10 kHz"];
 const fmt=(n:number,i:number)=>(n>0?"+":"")+n.toFixed(1)+(i===0?" dB/oct":" dB");
@@ -160,7 +164,7 @@ function startFit(){
  const fail=(message:string)=>{if(worker!==w)return;invalidate();set("tune-status",message)};
  fitTimer=window.setTimeout(()=>fail("Fit timeout · tiada hasil"),30000);
  w.onerror=()=>fail("Worker error · tiada hasil");
- w.onmessage=async e=>{if(worker!==w||e.data.revision!==guard.current())return;if(e.data.error){fail(e.data.error);return}clearTimeout(fitTimer);w.terminate();worker=null;if(!guard.commit(rev,e.data.result))return;result=e.data.result;fitId=identity;set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");if(e.data.calibrationPreview){const p=e.data.calibrationPreview.preservation;set("cal-preview-status","Paired draft: residual "+p.maxDb.toFixed(2)+" dB · "+(p.conflict?"review conflict":"numerical candidate")+" · NOT applied")}if(player){const active=player;try{await active.setFittedState(result!,fs,rev,identity);if(guard.current()!==rev||player!==active)active.stop("Stale fit")}catch(e){active.stop(String(e))}renderPlayer()}};
+ w.onmessage=async e=>{if(worker!==w||e.data.revision!==guard.current())return;if(e.data.error){fail(e.data.error);return}clearTimeout(fitTimer);w.terminate();worker=null;if(!guard.commit(rev,e.data.result))return;result=e.data.result;fitId=identity;set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");renderSmartButtons();if(e.data.calibrationPreview){calPaired=e.data.calibrationPreview;const p=e.data.calibrationPreview.preservation;set("cal-preview-status","Paired draft: residual "+p.maxDb.toFixed(2)+" dB · "+(p.conflict?"review conflict":"numerical candidate")+" · NOT applied")}if(player){const active=player;try{await active.setFittedState(result!,fs,rev,identity);if(guard.current()!==rev||player!==active)active.stop("Stale fit")}catch(e){active.stop(String(e))}renderPlayer()}};
  // Structured clone snapshots; composition and optimization both run off the UI thread.
  const bind=calBinding(),record=item.calibrations?.find(x=>x.id===calSelected);
  const calibration=record&&bind&&equalBinding(record.binding,bind)?{record,binding:bind}:null;
@@ -197,15 +201,15 @@ function renderPlayer(){
  const p=player?.snapshot;
  set("player-sub",!ownerEligible()?"Audio blocked · offline decode":p?.state==="playing"&&p.fitIdentity===fitId?"Applied EQ · "+p.sampleRate+" Hz":"Muted · "+(p?.reason??"ready"));
  ($("play-owner") as HTMLButtonElement).disabled=!ownerEligible()||!musicFile;
- set("play-owner",p?.state==="playing"?"Ⅱ":"▶");
+ set("play-owner",p?.state==="playing"?"Ⅱ":"▶");$("play-owner").setAttribute("aria-label",ownerEligible()?(p?.state==="playing"?"Pause":"Play"):"Playback blocked");
  for(const id of ["owner-seek","owner-loop"])($ (id) as HTMLButtonElement).disabled=!ownerEligible()||!p;
 }
 async function toggleOwner(){
  if(!ownerEligible()||!musicFile)throw Error("Owner audio blocked");
  if(!player){
   const p=CandidatePlayer.owner(ref.autoCorrectionEligible===true);player=p;
-  try{await p.loadFile(musicFile);autoFitItem=current;startFit();renderPlayer();toast("Actual sample rate fit pending. Press Play again when ready.");return}
-  catch(e){await p.close();player=null;throw e}
+  try{await p.loadFile(musicFile);if(player!==p)throw Error("Obsolete owner load");autoFitItem=current;startFit();renderPlayer();toast("Actual sample rate fit pending. Press Play again when ready.");return}
+  catch(e){await p.close();if(player===p)player=null;throw e}
  }
  if(player.snapshot.state==="playing")await player.pause();
  else{
@@ -214,16 +218,61 @@ async function toggleOwner(){
  }
  renderPlayer()
 }
-click("play-owner",toggleOwner);click("owner-stop",()=>{player?.stop();renderPlayer()});
+click("play-owner",toggleOwner);for(const id of ["owner-stop","dock-stop"])click(id,()=>{player?.stop();renderPlayer()});
 click("owner-seek",async()=>{if(!player||!ownerEligible())throw Error("Playback blocked");await player.seek(Number(val("loop-start")));renderPlayer()});
 click("owner-loop",async()=>{if(!player||!ownerEligible())throw Error("Playback blocked");await player.setLoop(loop[0],loop[1]);renderPlayer()});
 document.addEventListener("visibilitychange",renderPlayer);
-inp("music").onchange=async()=>{const f=inp("music").files?.[0],rev=++audioRevision;const old=player;player=null;void old?.close();musicFile=f??null;decodedAudio=null;renderPlayer();duration=0;loop=[0,0];locked=false;loopRender();if(!f)return;set("track-label","Decoding locally…");try{const audio=await decodeFile(f);if(rev!==audioRevision)return;decodedAudio=audio;duration=audio.duration;loop=[0,Math.min(12,duration)];const a=renderPCM(audio.getChannelData(0).slice(0,Math.min(audio.length,audio.sampleRate*2)),[],audio.sampleRate);set("track-label",f.name+" · "+duration.toFixed(2)+" s · "+audio.sampleRate+" Hz · diagnostic peak "+a.samplePeak.toFixed(3)+" · playback blocked");set("track-mini",f.name);loopRender()}catch(e){if(rev===audioRevision)set("track-label",String(e))}};
-function loopRender(){for(const id of ["loop-start","loop-end"]){inp(id).max=String(duration);inp(id).step=".01";inp(id).min="0";inp(id).disabled=locked||duration<.25}inp("loop-start").value=String(loop[0]);inp("loop-end").value=String(loop[1]);set("start-val",loop[0].toFixed(2)+" s");set("end-val",loop[1].toFixed(2)+" s");set("loop-status",loop.map(x=>x.toFixed(2)).join("–")+" s · markers only · "+(locked?"locked":"unlocked"));set("lock-loop",locked?"Unlock markers":"Lock markers")}
+inp("music").onchange=async()=>{const f=inp("music").files?.[0],rev=++audioRevision;invalidateSmart(true);const old=player;player=null;void old?.close();musicFile=f??null;decodedAudio=null;renderPlayer();duration=0;loop=[0,0];locked=false;loopRender();if(!f)return;set("track-label","Decoding locally…");try{const audio=await decodeFile(f);if(rev!==audioRevision)return;decodedAudio=audio;duration=audio.duration;loop=[0,Math.min(12,duration)];const a=renderPCM(audio.getChannelData(0).slice(0,Math.min(audio.length,audio.sampleRate*2)),[],audio.sampleRate);set("track-label",f.name+" · "+duration.toFixed(2)+" s · "+audio.sampleRate+" Hz · diagnostic peak "+a.samplePeak.toFixed(3)+" · playback blocked");set("track-mini",f.name);loopRender()}catch(e){if(rev===audioRevision)set("track-label",String(e))}};
+function loopRender(){for(const id of ["loop-start","loop-end"]){inp(id).max=String(duration);inp(id).step=".01";inp(id).min="0";inp(id).disabled=locked||duration<.25}inp("loop-start").value=String(loop[0]);inp("loop-end").value=String(loop[1]);set("start-val",loop[0].toFixed(2)+" s");set("end-val",loop[1].toFixed(2)+" s");set("loop-status",loop.map(x=>x.toFixed(2)).join("–")+" s · markers only · "+(locked?"locked":"unlocked"));set("lock-loop",locked?"Unlock markers":"Lock markers");renderSmartButtons()}
 inp("loop-start").oninput=()=>{if(!locked){loop[0]=Math.max(0,Math.min(Number(val("loop-start")),loop[1]-.25));loopRender()}};inp("loop-end").oninput=()=>{if(!locked){loop[1]=Math.min(duration,Math.max(Number(val("loop-end")),loop[0]+.25));loopRender()}};
 click("lock-loop",()=>{if(duration>=.25){locked=!locked;loopRender()}});
-for(const id of ["suggest","accept-loop","keep-loop","ab-a","ab-b","blind"])$(""+id).setAttribute("disabled","");
-set("smart-copy","Smart Listening unavailable.");set("ab-status","A/B blocked until validated playback.");
+for(const id of ["ab-a","ab-b","blind"])$(""+id).setAttribute("disabled","");
+set("ab-status","A/B blocked until validated playback.");
+function renderSmartButtons(){
+ ($("suggest") as HTMLButtonElement).disabled=smartBusy||!decodedAudio||!result?.triage;
+ ($("accept-loop") as HTMLButtonElement).disabled=locked||!smartChoices.length;
+ ($("smart-next") as HTMLButtonElement).disabled=smartChoices.length<2;
+ ($("smart-cancel") as HTMLButtonElement).disabled=!smartBusy;
+}
+function invalidateSmart(force=false){
+ smartRev++;clearTimeout(smartTimer);
+ if(force||smartBusy){smartWorker?.terminate();smartWorker=null;smartReady=false}
+ smartBusy=false;smartChoices=[];smartAt=0;set("smart-metrics","");set("smart-copy","Import music and calculate a current fit. Manual loop always available.");renderSmartButtons();
+}
+function showSuggestion(){
+ const c=smartChoices[smartAt];if(!c)return;
+ set("smart-copy",(smartAt+1)+" / "+smartChoices.length+" · "+c.start+"–"+c.end+" s · contrast "+c.contrast.toFixed(2)+" dB · "+c.reason+" · crest "+c.crest.toFixed(1)+" · seam "+c.seam.toFixed(2)+(locked?" · current loop locked":"")+" · offline ranking only");renderSmartButtons()
+}
+function requestSuggestion(){
+ const audio=decodedAudio,item=items.find(x=>x.id===current),fit=result,identity=fitId;
+ if(!audio||!item?.anchor||!fit?.triage||!identity||audio.sampleRate!==fitFs)throw Error("Current compatible numerical fit and matching-rate music required");
+ const control=val("smart-control") as Control,duration=Number(val("smart-duration"));
+ const r=smartRev+1;invalidateSmart();smartRev=r;smartBusy=true;renderSmartButtons();set("smart-copy","Analyzing locally in worker…");
+ let bankA=fit.filters,bankB,bracket;
+ if(control==="Calibration check"){
+  const d=item.calibrations?.find(x=>x.id===calSelected),p=calPaired;
+  if(!d||!p||p.preservation.conflict){invalidateSmart();throw Error("Choose a feasible paired calibration draft first; or use manual loop")}
+  bankA=p.off.filters;bankB=p.on.filters;bracket=d.observations[0]
+ }
+ const w=smartWorker??new Worker(new URL("../workers/listen.ts",import.meta.url),{type:"module"});smartWorker=w;
+ const reject=(message:string)=>{invalidateSmart(true);set("smart-copy",message+" · manual loop available")};
+ smartTimer=window.setTimeout(()=>{if(smartRev===r)reject("Analysis timeout")},60000);
+ w.onerror=()=>{if(smartRev===r)reject("Analysis failed")};
+ w.onmessage=e=>{if(smartRev!==r||w!==smartWorker||fitId!==identity||audio!==decodedAudio)return;clearTimeout(smartTimer);smartBusy=false;
+  if(e.data.error){reject(e.data.error);return}
+  smartReady=true;smartChoices=e.data.result.selected;smartAt=0;
+  set("smart-metrics","STFT "+e.data.analysisMs.toFixed(0)+" ms · rank "+e.data.result.rankMs.toFixed(0)+" ms · feature cache ~"+Math.round(e.data.cacheBytes/1024)+" KiB · step "+e.data.delta+" (not applied)");
+  if(smartChoices.length)showSuggestion();else set("smart-copy","No suitable excerpt for these fitted responses; manual loop available");renderSmartButtons()
+ };
+ // One copy per channel, ownership transferred. Worker retains only spectral features.
+ const channels=smartReady?undefined:Array.from({length:audio.numberOfChannels},(_,i)=>audio.getChannelData(i).slice());
+ w.postMessage({revision:r,channels,fs:fitFs,control,duration,bankA,bankB,bracket,domain:{ref,measurement:item.measurement,controls:z,basis,review:item.review}},channels?.map(x=>x.buffer)??[]);
+}
+click("suggest",requestSuggestion);click("smart-cancel",()=>{invalidateSmart(true);set("smart-copy","Cancelled · manual loop available")});
+click("smart-next",()=>{if(smartChoices.length){smartAt=(smartAt+1)%smartChoices.length;showSuggestion()}});
+click("keep-loop",()=>{invalidateSmart();set("smart-copy","Current loop unchanged")});
+click("accept-loop",()=>{const c=smartChoices[smartAt];if(!locked&&c&&c.end<=duration){loop=[c.start,c.end];locked=true;loopRender();showSuggestion();toast("Loop markers locked. No audio.")}});
+for(const id of ["smart-control","smart-duration"])inp(id).onchange=()=>invalidateSmart();
 function calBinding():CalibrationBinding|null{
  const i=items.find(x=>x.id===current);if(!i?.anchor)return null;
  return {iemId:i.id,measurementHash:i.measurement.curve.hash,environmentHash:i.anchor.environmentHash,referenceId:ref.id,referenceHash:ref.curve.hash,fit:i.measurement.fit,seal:i.measurement.seal,fs:fitFs}

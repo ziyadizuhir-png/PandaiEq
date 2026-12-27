@@ -11,3 +11,4 @@ main{padding-bottom:calc(136px + env(safe-area-inset-bottom))}.page.sweep{paddin
 @media(max-width:360px){
  .control,.control.master{grid-template-columns:minmax(72px,1fr) minmax(76px,1.2fr) 60px}
 }
+#dock-stop{min-width:44px;padding-inline:5px}
