@@ -69,6 +69,12 @@ def download(p,selector):
     return pathlib.Path(d.path()).read_bytes(),d.suggested_filename
 def answer(p,value):
     p.once("dialog",lambda d:d.accept(value) if d.type=="prompt" else d.accept())
+def save_sound(p,value):
+    p.locator("#revision").click()
+    dlg=p.locator("dialog.app-dialog")
+    expect(dlg).to_be_visible()
+    dlg.locator("input[type=text]").fill(value)
+    dlg.locator("button[type=submit]").click()
 
 def dsp(p,ctx):
     load(p)
