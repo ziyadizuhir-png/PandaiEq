@@ -34,6 +34,8 @@ async()=>{
    await player.play();
    if(navigator.mediaDevices){navigator.mediaDevices.dispatchEvent(new Event("devicechange"));await wait(80);check(player.snapshot.state==="muted","Route event did not stop")}
    else player.stop();
+   await player.setBank(bank,fs,3);
+   await player.prepareComparison();
    // STOP cancels a pending transition and can never resume it.
    await player.play();const pending=player.setCondition("A").catch(()=>{});player.stop();await pending;await wait(80);
    check(player.snapshot.state==="muted","Obsolete transition resumed");

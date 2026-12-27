@@ -2,6 +2,8 @@
 // CI may test a real AudioContext only with a positively identified silent sink.
 import {requireThat} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
+import type {FitResult} from "../dsp/optimizer.ts";
+import {compareLoop} from "./comparison.ts";
 import {assertPlaybackAllowed,candidateGain,createNativeChain,loopSlice,supportedRates,validateLoop} from "./native.ts";
 
 type Condition="A"|"B";
@@ -23,19 +25,28 @@ export class CandidatePlayer{
  private busy=false;
  private closed=false;
  private reason="Muted";
+ private fitIdentity:string|null=null;
+ private pair:ReturnType<typeof compareLoop>|null=null;
+ private readonly silent:boolean;
+ private readonly referenceEligible:boolean;
  private pauseOnHidden=()=>{if(document.hidden)this.stop("Backgrounded")};
  private pageExit=()=>this.stop("Page exit");
- private route=()=>this.stop("Audio route changed");
+ private route=()=>{this.stop("Audio route changed · re-fit required");this.revision=-1;this.fitIdentity=null;this.pair=null};
  private stateChange=()=>{if(this.ctx.state!=="running")this.stop("Audio context interrupted")};
- private constructor(ctx:AudioContext){
+ private constructor(ctx:AudioContext,silent:boolean,referenceEligible=false){
   requireThat(supportedRates.some(x=>x===ctx.sampleRate),"Unsupported actual sample rate");
-  this.ctx=ctx;ctx.addEventListener("statechange",this.stateChange);ctx.addEventListener("sinkchange",this.route);
+  this.ctx=ctx;this.silent=silent;this.referenceEligible=referenceEligible;ctx.addEventListener("statechange",this.stateChange);ctx.addEventListener("sinkchange",this.route);
   navigator.mediaDevices?.addEventListener("devicechange",this.route);
   document.addEventListener("visibilitychange",this.pauseOnHidden);window.addEventListener("pagehide",this.pageExit);
  }
  static owner(referenceEligible:boolean){
+  // All gates must pass before creating the real default output context.
+  // No user checkbox, silent validation or numerical fit can unlock this.
   assertPlaybackAllowed(referenceEligible);
-  throw Error("Owner destination is not implemented while gates are locked");
+  requireThat(!document.hidden,"Foreground required");
+  const ctx=new AudioContext();
+  try{return new CandidatePlayer(ctx,false,referenceEligible)}
+  catch(e){void ctx.close();throw e}
  }
  static async silentValidation(fs:number){
   requireThat(supportedRates.some(x=>x===fs),"Unsupported sample rate");
@@ -43,11 +54,11 @@ export class CandidatePlayer{
   try{
    requireThat(typeof ctx.sinkId==="object"&&ctx.sinkId.type==="none","Silent audio sink not established");
    requireThat(ctx.sampleRate===fs,"Actual sample rate mismatch");
-   return new CandidatePlayer(ctx);
+   return new CandidatePlayer(ctx,true);
   }catch(e){await ctx.close();throw e}
  }
  get sampleRate(){return this.ctx.sampleRate}
- get snapshot(){return {state:this.closed?"closed":this.busy?"transition":this.active?"playing":"muted",position:this.position(),condition:this.condition,volume:this.volume,revision:this.revision,sampleRate:this.sampleRate,reason:this.reason,loop:this.bounds?{...this.bounds}:null,silentSink:true}}
+ get snapshot(){return {state:this.closed?"closed":this.busy?"transition":this.active?"playing":"muted",position:this.position(),condition:this.condition,volume:this.volume,revision:this.revision,sampleRate:this.sampleRate,reason:this.reason,loop:this.bounds?{...this.bounds}:null,silentSink:this.silent,fitIdentity:this.active?this.fitIdentity:null,levelMatch:this.pair?.method??null}}
  private position(){
   if(!this.active)return this.cursor;
   const t=this.active.offset+Math.max(0,this.ctx.currentTime-this.active.start);
@@ -66,7 +77,7 @@ export class CandidatePlayer{
   for(let c=0;c<b.numberOfChannels;c++)requireThat(b.getChannelData(c).every(v=>Number.isFinite(v)&&Math.abs(v)<=1),"PCM outside certified input domain");
   const copy=this.ctx.createBuffer(b.numberOfChannels,b.length,this.sampleRate);
   for(let c=0;c<b.numberOfChannels;c++)copy.copyToChannel(b.getChannelData(c),c);
-  this.stop("Loaded, muted");this.track=copy;this.clip=null;this.bounds=null;this.cursor=0;this.bank=[];this.revision=-1;this.condition="B";
+  this.stop("Loaded, muted");this.track=copy;this.clip=null;this.bounds=null;this.cursor=0;this.bank=[];this.revision=-1;this.fitIdentity=null;this.pair=null;this.condition="B";
  }
  async loadFile(f:File){
   requireThat(f.size<=32*1024*1024&&!this.closed,"File exceeds limit");
@@ -77,17 +88,18 @@ export class CandidatePlayer{
  }
  private startAt(offset:number){
   requireThat(!this.closed&&this.ctx.state==="running"&&this.track,"Cannot start");
-  requireThat(typeof this.ctx.sinkId==="object"&&this.ctx.sinkId.type==="none","Silent sink lost");
+  if(this.silent)requireThat(typeof this.ctx.sinkId==="object"&&this.ctx.sinkId.type==="none","Silent sink lost");
+  else{assertPlaybackAllowed(this.referenceEligible);requireThat(this.fitIdentity,"No eligible applied fit");if(this.condition==="A")requireThat(this.pair,"Comparison requires validated pair")}
   const source=this.ctx.createBufferSource(),plan=candidateGain(this.condition==="A"?[]:this.bank,this.sampleRate);
   const chain=createNativeChain(this.ctx,plan.bank,plan.gain);
   source.buffer=this.clip??this.track;source.loop=!!this.clip;source.connect(chain.input);chain.output.connect(this.ctx.destination);
   const offsetInClip=this.bounds?offset-this.bounds.lo/this.sampleRate:offset;
   const now=this.ctx.currentTime;
   chain.output.gain.setValueAtTime(0,now);
-  chain.output.gain.linearRampToValueAtTime(this.volume,now+FADE);
+  chain.output.gain.linearRampToValueAtTime(this.volume*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE);
   const active={source,chain,start:now,offset};this.active=active;
   source.onended=()=>{if(this.active===active){this.cursor=this.track?.duration??0;this.detach();this.reason="Ended, muted"}};
-  try{source.start(now,Math.max(0,offsetInClip));this.reason="Silent candidate active"}catch(e){this.stop("Start failed");throw e}
+  try{source.start(now,Math.max(0,offsetInClip));this.reason=this.silent?"Silent candidate active":"Applied owner fit"}catch(e){this.stop("Start failed");throw e}
  }
  async play(){
   requireThat(!this.closed&&this.track&&!this.busy,"No ready track");
@@ -122,12 +134,29 @@ export class CandidatePlayer{
  }
  async pause(){await this.change(()=>{},false)}
  async setBank(bank:readonly Filter[],fs:number,revision:number){
+  requireThat(this.silent,"Owner requires identified fit");
   requireThat(fs===this.sampleRate&&Number.isSafeInteger(revision)&&revision>this.revision,"Stale revision or sample rate mismatch");
   const b=candidateGain(bank,fs).bank;
-  await this.change(()=>{this.bank=b;this.revision=revision});
+  await this.change(()=>{this.bank=b;this.revision=revision;this.fitIdentity="silent:"+revision;this.pair=null});
+ }
+ // Only the current immutable fit result at the actual context sample rate.
+ async setFittedState(result:FitResult,fs:number,revision:number,identity:string){
+  requireThat(fs===this.sampleRate&&Number.isSafeInteger(revision)&&revision>this.revision&&identity.length>0,"Obsolete fit identity/rate");
+  requireThat(result.feasible&&result.triage,"Fit failed numerical triage");
+  if(!this.silent)assertPlaybackAllowed(this.referenceEligible);
+  const bank=candidateGain(result.filters,fs).bank;
+  await this.change(()=>{this.bank=bank;this.revision=revision;this.fitIdentity=identity;this.pair=null;this.condition="B"});
+ }
+ async prepareComparison(){
+  requireThat(this.track&&this.bounds&&!this.active&&!this.busy,"Pause and select a loop first");
+  const channels=Array.from({length:this.track.numberOfChannels},(_,i)=>this.track!.getChannelData(i));
+  const pair=compareLoop(channels,this.sampleRate,this.bounds.lo/this.sampleRate,this.bounds.hi/this.sampleRate,this.bank);
+  // Diagnostic only. Physical owner A/B remains locked pending validated perceptual method.
+  requireThat(this.silent,"Owner level matching not validated");this.pair=pair;return pair;
  }
  async setCondition(c:Condition){
   requireThat(c==="A"||c==="B","Invalid comparison");
+  if(!this.silent&&c==="A")throw Error("Owner A/B level matching unvalidated");
   if(c!==this.condition)await this.change(()=>{this.condition=c});
  }
  async seek(seconds:number){
@@ -140,13 +169,13 @@ export class CandidatePlayer{
   const bounds=validateLoop(start,end,this.track.length,this.sampleRate);
   const clip=this.ctx.createBuffer(this.track.numberOfChannels,bounds.hi-bounds.lo,this.sampleRate);
   for(let c=0;c<clip.numberOfChannels;c++)clip.copyToChannel(loopSlice(this.track.getChannelData(c),bounds.lo,bounds.hi,this.sampleRate),c);
-  await this.change(()=>{this.bounds=bounds;this.clip=clip;if(this.cursor<bounds.lo/this.sampleRate||this.cursor>=bounds.hi/this.sampleRate)this.cursor=bounds.lo/this.sampleRate});
+  await this.change(()=>{this.bounds=bounds;this.clip=clip;this.pair=null;this.condition="B";if(this.cursor<bounds.lo/this.sampleRate||this.cursor>=bounds.hi/this.sampleRate)this.cursor=bounds.lo/this.sampleRate});
  }
- async clearLoop(){await this.change(()=>{this.bounds=null;this.clip=null})}
+ async clearLoop(){await this.change(()=>{this.bounds=null;this.clip=null;this.pair=null;this.condition="B"})}
  setVolume(v:number){
   requireThat(Number.isFinite(v)&&v>=0&&v<=1&&!this.busy&&!this.closed,"Invalid volume or transition");
   this.volume=v;
-  if(this.active){const p=this.active.chain.output.gain,now=this.ctx.currentTime;p.cancelAndHoldAtTime(now);p.linearRampToValueAtTime(v,now+FADE)}
+  if(this.active){const p=this.active.chain.output.gain,now=this.ctx.currentTime;p.cancelAndHoldAtTime(now);p.linearRampToValueAtTime(v*(this.pair?.gain[this.condition==="A"?0:1]??1),now+FADE)}
  }
  async close(){
   if(this.closed)return;

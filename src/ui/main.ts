@@ -5,6 +5,7 @@ import {initial,pilot,ranges,target,targetGrid,renderText,makeProfile,restorePro
 import type {Six,Profile,Basis} from "../domain/target.ts";
 import type {FitResult} from "../dsp/optimizer.ts";
 import {verifyAudioGate,decodeFile,renderPCM} from "../audio/offline.ts";
+import {CandidatePlayer} from "../audio/player.ts";
 import {RevisionGuard,readLibrary,writeLibrary,readActive} from "../storage/profiles.ts";
 import {response} from "../dsp/biquad.ts";
 import {fingerprint,inspectEnvironment,equalAnchor,projectSound,restoreMeasurement} from "../domain/environment.ts";
@@ -53,6 +54,7 @@ async function decodeLibrary(raw:any){
 }
 
 const guard=new RevisionGuard<FitResult>();let worker:Worker|null=null,result:FitResult|null=null,fitTimer=0,debounce=0,autoFitItem:string|null=null;
+let player:CandidatePlayer|null=null, fitFs=48000, fitId:string|null=null, musicFile:File|null=null, decodedAudio:AudioBuffer|null=null;
 let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number;kind:string}[]=[],selected:string|null=null;
 let locked=false,loop=[0,12],suggestion=false,condition="A",blind=false;
 const calibrationPages=new Set(["calibration","sweep","markers","refinement","repeatability","calmusic","calresult"]);
@@ -71,7 +73,7 @@ document.querySelectorAll<HTMLElement>("[data-go]").forEach(b=>b.onclick=()=>go(
 document.querySelector(".wordmark")!.addEventListener("click",e=>{e.preventDefault();go("tune")});
 function toggleTheme(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"dark":"light";$("theme").setAttribute("aria-label",document.documentElement.dataset.theme==="light"?"Tema gelap":"Tema cerah")}
 click("theme",toggleTheme);click("settings-theme",toggleTheme);
-function invalidate(){generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);result=null;graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
+function invalidate(){player?.stop("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);result=null;graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
 function snapshot(){history.push({z,ref,basis,parent,current});if(history.length>100)history.shift()}
 const names=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air"],desc=["Overall balance","Tambahan · 105 Hz","Body · 300 Hz","Presence · 2 kHz","Detail · 5 kHz","Upper · 10 kHz"];
 const fmt=(n:number,i:number)=>(n>0?"+":"")+n.toFixed(1)+(i===0?" dB/oct":" dB");
@@ -95,7 +97,7 @@ function graph(id:string,rr=ref,zz=z,bb=basis){const svg=$(id) as unknown as SVG
  svg.setAttribute("viewBox","0 0 360 "+ht);
  svg.replaceChildren();const a=target(rr,zz,bb),b=target(rr,initial,pilot);
  const it=items.find(i=>i.id===current),m=id==="graph"&&it?targetGrid.map(f=>aligned(it.measurement.curve,f)):null;
- const eq=m&&result?response(result.filters,targetGrid,48000):null;
+ const eq=m&&result?response(result.filters,targetGrid,fitFs):null;
  const corrected=m&&eq?m.map((v,i)=>v===null?null:v+eq[i]):null;
  const imported=id==="sound-graph"&&importedTarget?targetGrid.map(f=>{return interp(importedTarget!,f)}):null;
  const extras=[...(m??[]),...(corrected??[]),...(imported??[])].filter((v):v is number=>v!==null);
@@ -147,18 +149,19 @@ function scheduleFit(){
 function startFit(){
  const item=items.find(i=>i.id===current);if(!item?.anchor)return;
  invalidate();const rev=guard.begin();
+ fitFs=player?.sampleRate??48000;const fs=fitFs;const identity=JSON.stringify([item.id,item.measurement.curve.hash,item.anchor,ref.curve.hash,z,basis,fs,rev]);
  const w=new Worker(new URL("../workers/fit.ts",import.meta.url),{type:"module"});worker=w;set("tune-status","Mengoptimum draf offline…");
  const fail=(message:string)=>{if(worker!==w)return;invalidate();set("tune-status",message)};
  fitTimer=window.setTimeout(()=>fail("Fit timeout · tiada hasil"),30000);
  w.onerror=()=>fail("Worker error · tiada hasil");
- w.onmessage=e=>{if(worker!==w||e.data.revision!==guard.current())return;if(e.data.error){fail(e.data.error);return}clearTimeout(fitTimer);w.terminate();worker=null;if(!guard.commit(rev,e.data.result))return;result=e.data.result;set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph")};
+ w.onmessage=async e=>{if(worker!==w||e.data.revision!==guard.current())return;if(e.data.error){fail(e.data.error);return}clearTimeout(fitTimer);w.terminate();worker=null;if(!guard.commit(rev,e.data.result))return;result=e.data.result;fitId=identity;set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");if(player){const active=player;try{await active.setFittedState(result!,fs,rev,identity);if(guard.current()!==rev||player!==active)active.stop("Stale fit")}catch(e){active.stop(String(e))}renderPlayer()}};
  // Structured clone snapshots; composition and optimization both run off the UI thread.
- w.postMessage({revision:rev,domain:{ref,measurement:item.measurement,controls:z,basis,review:item.review},options:{fs:48000,slots:10,mixed:false,budget:6500}});
+ w.postMessage({revision:rev,domain:{ref,measurement:item.measurement,controls:z,basis,review:item.review},options:{fs,slots:10,mixed:false,budget:6500}});
 }
 click("fit",()=>{autoFitItem=current;startFit()});
-function renderDiagnostics(){set("diag",result?JSON.stringify({authorized:false,fs:48000,controls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result},null,2):"Tiada fit terkini. Playback dan hardware export blocked.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
+function renderDiagnostics(){set("diag",result?JSON.stringify({authorized:false,fs:fitFs,controls:z,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,...result},null,2):"Tiada fit terkini. Playback dan hardware export blocked.");for(const id of ["diagnostic-export","diagnostic-export2"])($ (id) as HTMLButtonElement).disabled=!result}
 function download(name:string,t:string){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download=name;a.click();window.setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-for(const id of ["diagnostic-export","diagnostic-export2"])click(id,()=>{if(result)download("PandaiEQ-diagnostic.json",JSON.stringify({authorized:false,reference:ref.id,referenceHash:ref.curve.hash,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,environmentHash:items.find(i=>i.id===current)?.anchor?.environmentHash,fs:48000,controls:z,result},null,2))});
+for(const id of ["diagnostic-export","diagnostic-export2"])click(id,()=>{if(result)download("PandaiEQ-diagnostic.json",JSON.stringify({authorized:false,reference:ref.id,referenceHash:ref.curve.hash,measurementHash:items.find(i=>i.id===current)?.measurement.curve.hash,environmentHash:items.find(i=>i.id===current)?.anchor?.environmentHash,fs:fitFs,controls:z,result},null,2))});
 click("txt",()=>download("PandaiEQ-"+ref.family+"-Target.txt",renderText(targetGrid,target(ref,z,basis))));
 click("csv",()=>download("PandaiEQ-"+ref.family+"-Target.csv",renderText(targetGrid,target(ref,z,basis),",")));
 click("json",async()=>{const p=await makeProfile(ref,z,basis,parent);const i=items.find(i=>i.id===current);download("PandaiEQ-profile.json",JSON.stringify({schema:3,name:"Manual target",profile:p,anchor:i?.anchor??null,environment:i?.environment??null,coverageHz:[20,20000],normalization:"reference 1 kHz before preference",autoApply:false},null,2))});
@@ -181,7 +184,33 @@ inp("target-text").onchange=async()=>{const f=inp("target-text").files?.[0];if(!
 try{const lib=await readLibrary();if(lib){const {digest,...data}=lib;if(await sha(JSON.stringify(data))!==digest)throw Error("Library integrity mismatch");const {ii,ss}=await decodeLibrary(lib);items=ii;revisions=ss;libraryRevision=lib.revision;}
  else {const old=await readActive() as {profile:Profile}|null;if(old?.profile){const p=await restoreProfile(JSON.stringify(old.profile),registry);if(JSON.stringify(p.basis)===JSON.stringify(pilot))await persist([],[{name:"Legacy profile — environment unknown",profile:p,anchor:null}])}}}catch(e){toast("Library not loaded: "+String(e))}
 let audioRevision=0,duration=0;
-inp("music").onchange=async()=>{const f=inp("music").files?.[0],rev=++audioRevision;duration=0;loop=[0,0];locked=false;loopRender();if(!f)return;set("track-label","Decoding locally…");try{const audio=await decodeFile(f);if(rev!==audioRevision)return;duration=audio.duration;loop=[0,Math.min(12,duration)];const a=renderPCM(audio.getChannelData(0).slice(0,Math.min(audio.length,audio.sampleRate*2)),[],audio.sampleRate);set("track-label",f.name+" · "+duration.toFixed(2)+" s · "+audio.sampleRate+" Hz · diagnostic peak "+a.samplePeak.toFixed(3)+" · playback blocked");set("track-mini",f.name);loopRender()}catch(e){if(rev===audioRevision)set("track-label",String(e))}};
+function ownerEligible(){return verifyAudioGate().enabled&&ref.autoCorrectionEligible===true&&!!items.find(x=>x.id===current)?.anchor}
+function renderPlayer(){
+ const p=player?.snapshot;
+ set("player-sub",!ownerEligible()?"Audio blocked · offline decode":p?.state==="playing"&&p.fitIdentity===fitId?"Applied EQ · "+p.sampleRate+" Hz":"Muted · "+(p?.reason??"ready"));
+ ($("play-owner") as HTMLButtonElement).disabled=!ownerEligible()||!musicFile;
+ set("play-owner",p?.state==="playing"?"Ⅱ":"▶");
+ for(const id of ["owner-seek","owner-loop"])($ (id) as HTMLButtonElement).disabled=!ownerEligible()||!p;
+}
+async function toggleOwner(){
+ if(!ownerEligible()||!musicFile)throw Error("Owner audio blocked");
+ if(!player){
+  const p=CandidatePlayer.owner(ref.autoCorrectionEligible===true);player=p;
+  try{await p.loadFile(musicFile);autoFitItem=current;startFit();renderPlayer();toast("Actual sample rate fit pending. Press Play again when ready.");return}
+  catch(e){await p.close();player=null;throw e}
+ }
+ if(player.snapshot.state==="playing")await player.pause();
+ else{
+  if(!result?.triage||!fitId)throw Error("Wait for current eligible fit");
+  await player.play();
+ }
+ renderPlayer()
+}
+click("play-owner",toggleOwner);click("owner-stop",()=>{player?.stop();renderPlayer()});
+click("owner-seek",async()=>{if(!player||!ownerEligible())throw Error("Playback blocked");await player.seek(Number(val("loop-start")));renderPlayer()});
+click("owner-loop",async()=>{if(!player||!ownerEligible())throw Error("Playback blocked");await player.setLoop(loop[0],loop[1]);renderPlayer()});
+document.addEventListener("visibilitychange",renderPlayer);
+inp("music").onchange=async()=>{const f=inp("music").files?.[0],rev=++audioRevision;const old=player;player=null;void old?.close();musicFile=f??null;decodedAudio=null;renderPlayer();duration=0;loop=[0,0];locked=false;loopRender();if(!f)return;set("track-label","Decoding locally…");try{const audio=await decodeFile(f);if(rev!==audioRevision)return;decodedAudio=audio;duration=audio.duration;loop=[0,Math.min(12,duration)];const a=renderPCM(audio.getChannelData(0).slice(0,Math.min(audio.length,audio.sampleRate*2)),[],audio.sampleRate);set("track-label",f.name+" · "+duration.toFixed(2)+" s · "+audio.sampleRate+" Hz · diagnostic peak "+a.samplePeak.toFixed(3)+" · playback blocked");set("track-mini",f.name);loopRender()}catch(e){if(rev===audioRevision)set("track-label",String(e))}};
 function loopRender(){for(const id of ["loop-start","loop-end"]){inp(id).max=String(duration);inp(id).step=".01";inp(id).min="0";inp(id).disabled=locked||duration<.25}inp("loop-start").value=String(loop[0]);inp("loop-end").value=String(loop[1]);set("start-val",loop[0].toFixed(2)+" s");set("end-val",loop[1].toFixed(2)+" s");set("loop-status",loop.map(x=>x.toFixed(2)).join("–")+" s · markers only · "+(locked?"locked":"unlocked"));set("lock-loop",locked?"Unlock markers":"Lock markers")}
 inp("loop-start").oninput=()=>{if(!locked){loop[0]=Math.max(0,Math.min(Number(val("loop-start")),loop[1]-.25));loopRender()}};inp("loop-end").oninput=()=>{if(!locked){loop[1]=Math.min(duration,Math.max(Number(val("loop-end")),loop[0]+.25));loopRender()}};
 click("lock-loop",()=>{if(duration>=.25){locked=!locked;loopRender()}});
@@ -199,6 +228,6 @@ inp("cut").oninput=()=>set("cut-value",val("cut")+" dB");click("repeat",()=>{con
 click("bypass",()=>{toast("Calibration remains bypassed; no correction applied.")});click("discard-cal",()=>{markers=[];selected=null;set("marker-count","0");go("tune")});
 click("stop",()=>{haltCursor();set("sweep-status","STOP · simulasi dihentikan");toast("Stopped. No audio emitted.")});click("cancel-sweep",()=>{haltCursor();go("calibration")});document.addEventListener("visibilitychange",haltCursor);window.addEventListener("blur",haltCursor);
 for(const id of ["project-dest","project-consent"])$(id).addEventListener("change",()=>{projected=null;$("project-graph").replaceChildren();$("project-export").setAttribute("disabled","");set("project-status","")});
-setFreq(1000);loopRender();render();renderDiagnostics();if(verifyAudioGate().enabled)throw Error("Unexpected gate");go("tune");document.documentElement.dataset.ready="true";
+setFreq(1000);loopRender();render();renderDiagnostics();renderPlayer();go("tune");document.documentElement.dataset.ready="true";
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(e=>toast("Offline cache unavailable: "+String(e)));
