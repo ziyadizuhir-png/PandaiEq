@@ -208,7 +208,7 @@ const names=["Master Tilt","Bass","Warmth","Mid Body","Vocals","Clarity","Air"],
 const fmt=(n:number,i:number)=>(n>0?"+":"")+n.toFixed(1)+(i===0?" dB/oct":" dB");
 function canLiveTune(){return ownerEligible()&&player?.snapshot.state==="playing"&&!player.preparedIdentity?.startsWith("neutral:")&&!player.snapshot.bypass&&page==="tune"}
 function queueLiveFit(){
- liveQueued=true;set("tune-status","Requested target pending · latest checked EQ continues");renderDiagnostics();renderPlayer();
+ liveQueued=true;set("tune-status","Live EQ · mengemas kini draf & bunyi…");renderDiagnostics();renderPlayer();
  if(liveFitting||worker||checkingFit||debounce)return;
  debounce=window.setTimeout(()=>{debounce=0;if(!liveQueued)return;liveQueued=false;try{startFit()}catch(e){set("tune-status",String(e));finishLiveFit()}},25)
 }
@@ -219,7 +219,8 @@ function adjust(i:number,v:number,remember=true){
  if(remember)snapshot();const live=canLiveTune();
  if(!live)invalidate();else{invalidateTrial();calHeard.clear()}
  const next=[...z];next[i]=Math.max(ranges[i][0],Math.min(ranges[i][1],Math.round(v*(i===0?10:2))/(i===0?10:2)));z=next as unknown as Seven;render();
- if(live){autoFitItem=current;queueLiveFit()}else scheduleFit()
+ if(current&&scope(items.find(x=>x.id===current)))autoFitItem=current;
+ if(live)queueLiveFit();else scheduleFit()
 }
 
 names.forEach((name,i)=>{
@@ -432,7 +433,7 @@ click("neutral-play",()=>ownerAction(async()=>{const rev=ownerAudioRev,p=await e
 click("eq-bypass",()=>ownerAction(async()=>{if(!player)throw Error("Prepare fit first");await player.setBypass(!player.snapshot.bypass);set("ab-status","Bypass · not loudness matched")}));
 click("owner-seek",()=>ownerAction(async()=>{if(player)await player.seek(loop[0])}));
 inp("owner-progress").onchange=()=>void ownerAction(async()=>{if(player)await player.seek(Number(val("owner-progress")))}).catch(e=>toast(String(e)));
-inp("owner-volume").oninput=()=>{try{player?.setVolume(Number(val("owner-volume")))}catch(e){toast(String(e))}};
+inp("owner-volume").oninput=()=>{const v=Number(val("owner-volume"));set("owner-volume-val",Math.round(v*100)+"%");try{player?.setVolume(v)}catch(e){toast(String(e))}};
 click("owner-loop",()=>ownerAction(async()=>{if(!player?.buffer)throw Error("Prepare music first");await player.setLoop(loop[0],loop[1]);loopMode="Manual Loop";locked=true;loopRender(false);set("ab-status","Manual Loop active · prepare matched A/B again")}));
 click("clear-loop",()=>ownerAction(async()=>{await player?.clearLoop();loopMode="Full Track";locked=false;loopRender(false);set("ab-status","Full Track Loop active")}));
 document.addEventListener("visibilitychange",()=>{if(document.hidden){ownerAudioRev++;clearTimeout(heardTimer);heard.clear()}renderPlayer()});
