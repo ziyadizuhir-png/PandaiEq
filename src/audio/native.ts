@@ -3,7 +3,7 @@ import {coefficients,headroom,quantize,requireThat} from "../dsp/biquad.ts";
 import type {Filter} from "../dsp/biquad.ts";
 import {verifyAudioGate} from "./offline.ts";
 
-export const supportedRates = [44100,48000,96000] as const;
+export const supportedRates = [44100,48000,88200,96000,176400,192000] as const;
 export function validateNativeBank(bank:readonly Filter[],fs:number){
  requireThat(supportedRates.some(x=>x===fs),"Unsupported sample rate");
  requireThat(bank.length<=10,"Ten-band maximum");

@@ -1,4 +1,4 @@
-import {parseFR,freeze,validateRig,sameRig,validateMeasurement,aligned} from "./fr.ts";
+import {parseFR,freeze,validateRig,sameRig,validateMeasurement,bandOffset} from "./fr.ts";
 import type {Curve,Rig,Measurement,RigFamily} from "./fr.ts";
 import {requireThat} from "../dsp/biquad.ts";
 export type Reference={id:string;revision:1;curve:Curve;family:RigFamily;tilt:number;includedBass:{fc:number;gain:number;slope:null};rights:string;source:string;autoCorrectionEligible:false};
@@ -21,7 +21,7 @@ export function compatibility(r:Reference,m:Measurement,review?:Review){
  validateMeasurement(m);
  if(!validateRig(m.rig)||m.rig.family!==r.family)return {eligible:false,reason:"Unknown/incompatible measurement rig"};
  if(m.channel!=="linked"||m.seal!=="ok"||!m.fit.trim())return {eligible:false,reason:"Linked measurement and documented fit/seal required"};
- if(aligned(m.curve,1000)===null)return {eligible:false,reason:"Missing anchor"};
+ if(bandOffset(m.curve,500,2000)===null)return {eligible:false,reason:"Missing alignment band"};
  // Registry source is unverified. Only explicitly reviewed, personal offline DRAFT calculations.
  if(!review||review.personalAttestation!==true||review.referenceId!==r.id||review.hash!==r.curve.hash||!review.note.trim()||!sameRig(review.rig,m.rig))return {eligible:false,reason:"Reference provenance unresolved; manual matched-domain evidence required"};
  return {eligible:true,reason:"Owner-attested domain; experimental offline only, not verified auto-correction"};

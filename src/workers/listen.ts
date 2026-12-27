@@ -16,7 +16,7 @@ self.onmessage=(e:MessageEvent)=>{
    const z=domain.controls.slice(),max=limits[k][1],min=limits[k][0],step=k===0?.5:2;
    const next=z[k]+step<=max?z[k]+step:Math.max(min,z[k]-step);delta=next-z[k];z[k]=next;
    const d={...domain,controls:z};
-   const r=fit(compose(d.ref,d.measurement,z,d.basis,d.review,trainingGrid(),d.ownerDraft),compose(d.ref,d.measurement,z,d.basis,d.review,validationGrid(),d.ownerDraft),{fs,slots:10,mixed:false,budget:6500});
+   const r=fit(compose(d.ref,d.measurement,z,d.basis,d.review,trainingGrid(),d.ownerDraft),compose(d.ref,d.measurement,z,d.basis,d.review,validationGrid(),d.ownerDraft),{fs,slots:10,mixed:true,budget:6500});
    if(!r.feasible)throw Error("Alternate fit exceeds numerical triage; choose a manual loop");
    alt=r.filters;
   }

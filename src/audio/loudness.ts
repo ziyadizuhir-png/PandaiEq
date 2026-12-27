@@ -1,8 +1,9 @@
 // BS.1770-5 Annex 1, mono/stereo only. Engineering measurement, not a
 // certified meter or a claim of equal perceived loudness for short excerpts.
 import {requireThat} from "../dsp/biquad.ts";
+import {supportedRates} from "./native.ts";
 export function kWeighting(fs:number){
- requireThat([44100,48000,96000].includes(fs),"Unsupported loudness rate");
+ requireThat((supportedRates as readonly number[]).includes(fs),"Unsupported loudness rate");
  const k=Math.tan(Math.PI*1681.974450955533/fs),q=.7071752369554196,vh=10**(3.999843853973347/20),vb=vh**.4996667741545416,a=1+k/q+k*k;
  const t=Math.tan(Math.PI*38.13547087602444/fs),r=.5003270373238773,d=1+t/r+t*t;
  return [[(vh+vb*k/q+k*k)/a,2*(k*k-vh)/a,(vh-vb*k/q+k*k)/a,2*(k*k-1)/a,(1-k/q+k*k)/a],[1,-2,1,2*(t*t-1)/d,(1-t/r+t*t)/d]];
@@ -28,7 +29,7 @@ export function measureLoudness(channels:readonly (Float32Array|Float64Array)[],
 // Diagnostic 8x windowed-sinc interpolation, limited support and zero extension.
 // Not a rigorous bound on the actual DAC reconstruction or BS.1770 true peak.
 export function intersampleProxy(c:Float64Array|Float32Array,fs:number){
- requireThat(c.length>0&&c.length<=20*fs&&[44100,48000,96000].includes(fs),"Proxy extent");
+ requireThat(c.length>0&&c.length<=20*fs&&(supportedRates as readonly number[]).includes(fs),"Proxy extent");
  const half=12,weights=Array.from({length:8},(_,p)=>Array.from({length:half*2},(_,i)=>{
  const x=p/8-(i-half+1),s=x===0?1:Math.sin(Math.PI*x)/(Math.PI*x);
  return Math.abs(x)>=half?0:s*(.5+.5*Math.cos(Math.PI*x/half))
