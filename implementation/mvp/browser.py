@@ -128,7 +128,7 @@ def ui_storage(p,ctx):
     assert d["authorized"] is False and len(d["filters"])<=10
     # edit with fit in flight; another edit must invalidate the first result.
     t=time.perf_counter();set_slider(p,1,1);set_slider(p,2,.5);set_slider(p,3,-1)
-    d=fit_wait(p);assert d["controls"]==[-1,1,.5,-1,0,0] and len(d["filters"])<=10
+    d=fit_wait(p);assert d["controls"]==[-1,1,.5,-1,0,0,0] and len(d["filters"])<=10
     fit_ms=(time.perf_counter()-t)*1000
     expect(p.locator("#graph path")).to_have_count(2)
     p.locator("#saveTune").click()
@@ -143,7 +143,7 @@ def ui_storage(p,ctx):
     p.locator("#sound [data-go='export']").click();txt,name=download(p,"#txt")
     assert len(txt.strip().splitlines())==480 and "5128" in name
     js,_=download(p,"#json");profile=json.loads(js)
-    assert profile["profile"]["controls"]==[-1,1,.5,-1,0,0] and profile["autoApply"] is False
+    assert profile["profile"]["controls"]==[-1,1,.5,-1,0,0,0] and profile["autoApply"] is False
     go(p,"sound");p.locator("#sound [data-go='backup']").click();backup,_=download(p,"#backup-json")
     assert len(json.loads(backup)["items"])==3 and len(json.loads(backup)["sounds"])==1
     go(p,"iems");answer(p,"");p.locator(".record").filter(has_text="CI unknown").get_by_text("Delete",exact=True).click()
@@ -302,6 +302,7 @@ def smart_listening(p,ctx):
     with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
     p.locator("#music").set_input_files({"name":"synthetic-spectrum.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
     expect(p.locator("#track-label")).to_contain_text("24.00 s")
+    expect(p.locator("#smart-metrics")).to_contain_text("/7 controls",timeout=60000)
     p.locator("#smart-control").select_option("Warmth");p.locator("#smart-duration").select_option("6")
     # Cancellation in same browser task before any worker reply can be handled.
     p.evaluate("()=>{document.querySelector('#suggest').click();document.querySelector('#smart-cancel').click()}")
@@ -399,11 +400,14 @@ def owner_ui(p,ctx):
     p.locator("#dock [data-go=listen]").click();p.locator("#lock-loop").click();p.locator("#owner-loop").click()
     p.locator("#condition").select_option("Previous / current");p.locator("#prepare-ab").click();expect(p.locator("#ab-status")).to_contain_text("BS.1770",timeout=45000)
     p.locator("#ab-a").click();expect(p.locator("#ab-a")).to_have_attribute("aria-pressed","true");p.locator("#ab-b").click()
-    p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
+    expect(p.locator("#prepare-blind")).to_be_enabled(timeout=10000);p.locator("#prepare-blind").click();expect(p.locator("#blind-state")).to_contain_text("pair ready",timeout=45000)
     p.locator("#study-a").click();p.wait_for_timeout(1400);p.locator("#study-b").click();expect(p.locator("#vote-tie")).to_be_enabled(timeout=10000)
     p.locator("#vote-tie").click();expect(p.locator("#blind-state")).to_contain_text("Vote saved")
     p.locator("#study-skip").click();go(p,"tune")
     p.locator("#tune [data-go=calibration]").click();p.locator("#prep").check();p.locator("#enter-sweep").click()
+    p.locator("#sweep-run").click();expect(p.locator("#sweep-status")).to_contain_text("audible experimental",timeout=15000)
+    p.wait_for_timeout(300);assert float(p.locator("#freq-input").input_value())>200
+    p.locator("#stop").click();p.wait_for_timeout(2200)
     p.locator("#play-tone").click();expect(p.locator("#stimulus-info")).to_contain_text("automatic stop",timeout=15000)
     p.locator("#stop").click()
     # Experimental bracket persists but cannot qualify as measured eardrum FR.

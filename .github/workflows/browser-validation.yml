@@ -67,6 +67,13 @@ jobs:
             implementation/mvp/runtime-*.png
           if-no-files-found: warn
           retention-days: 7
+      - name: Build authorized asset shell
+        if: success()
+        run: |
+          PANDAI_PUBLIC_SHELL=1 npm run build
+          test -z "$(find dist/references -name '*.txt' -print)"
+          node --check dist/sw.js
+          python -B implementation/mvp/public-shell.py
       - name: Collect static shell (references excluded)
         if: success()
         uses: actions/upload-artifact@v4
@@ -77,3 +84,39 @@ jobs:
             !dist/references/**/*.txt
           if-no-files-found: error
           retention-days: 7
+
+  deploy-owner-shell:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/implementation/functional-mvp-cross-rig'
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: pandai-mvp-shell
+          path: site
+      - name: Check distribution contains no reference curves
+        run: |
+          test -z "$(find site/references -name '*.txt' -print)"
+          test -f site/manifest.webmanifest
+          test -f site/icon-192.png
+          test -f site/icon-512.png
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy gated Owner Testing shell
+        id: deploy
+        uses: actions/deploy-pages@v4
+      - name: HTTPS smoke test
+        run: |
+          url="${{ steps.deploy.outputs.page_url }}"
+          curl --fail --retry 5 --silent "$url" | grep -F 'Pandai EQ'
+          curl --fail --retry 5 --silent "${url%/}/manifest.webmanifest" | grep -F 'standalone'
+          curl --fail --retry 5 --silent "${url%/}/sw.js" | grep -F 'pandai-mvp-'

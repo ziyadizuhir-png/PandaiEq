@@ -26,7 +26,9 @@ async()=>{
    const transition=p.setFittedState(v,fs,2,"test-next").catch(()=>{});p.stop();await transition;check(p.snapshot.state==="muted","STOP raced fit");
    await p.play();window.dispatchEvent(new Event("pagehide"));await wait(30);check(p.snapshot.state==="muted","pagehide stop");
    navigator.mediaDevices?.dispatchEvent(new Event("devicechange"));check(p.snapshot.revision===-1&&await rejects(()=>p.play()),"route refit required");
-   await p.arm();await p.setNeutralState(3);await p.play();p.stop();
+   await p.arm();await p.setFittedState(v,fs,3,"sweep-tuned");
+   await p.playSweep(500,4000,false);await wait(150);const sweep=p.sweepStatus;check(sweep&&sweep.frequency>500&&sweep.frequency<4000,"Audio-clock tuned sweep");p.pauseSweep(false);check(p.sweepPaused&&p.snapshot.state==="muted","Sweep pause");await wait(2100);await p.resumeSweep();await wait(100);check(p.sweepStatus.frequency>sweep.frequency,"Sweep resumes at offset");p.stop();await wait(2100);
+   await p.setNeutralState(4);await p.play();p.stop();
    await p.playTone("warble",1000,true);check(p.snapshot.state==="tone","tone not active");p.stop();check(p.snapshot.state==="muted","tone stop");check(await rejects(()=>p.playTone("step",1000,true)),"rest gate");
    revokeOwnerTesting(session);check(await rejects(()=>p.play()),"revocation gate");
    cases.push({fs,neutral,measured,matchResidualLU:m.residual,switchMs,physicalRouteNotTested:true});

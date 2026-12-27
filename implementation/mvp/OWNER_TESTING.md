@@ -79,3 +79,6 @@ Supported browser sink/device/state/visibility/pagehide events mute; route
 events invalidate the bank. Some hardware changes are not surfaced by mobile
 browsers, so physical-device validation remains necessary. No automatic audible
 resume after interruption or reload. No hardware export validation.
+
+### Consolidated build
+Seven visible Tune sliders, Full Track Loop by default. Owner Testing still requires explicit session activation, then low hardware volume and deliberate Play. On hosted shell, choose original 5128 and 711 pilot files once; wrong hashes fail closed. No reference bytes are part of the public shell. Select rig explicitly; unknown/mismatch is graph-only. For residual testing use Current Tuned EQ, confirm fit/seal, keep hardware volume low, stop at discomfort, use short sweep and rest. Mark start, center, end, refine conservative gain/Q, reseat and repeat. Preview ON/OFF with matched music; accept explicitly only if useful. Download feedback; no private files uploaded. See CONSOLIDATED_RELEASE.md.

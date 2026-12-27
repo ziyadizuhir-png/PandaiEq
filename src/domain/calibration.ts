@@ -57,3 +57,15 @@ export function draftCorrection(record:CalibrationRecord,binding:CalibrationBind
  const r=restoreCalibration(record,binding);
  return r.shape?response([r.shape],f,binding.fs):f.map(()=>0)
 }
+
+// Subjective observations drive a bounded proposed cut, not a measured
+// acoustic gain. No escalation on ambiguous results, no boost.
+export type GainFeedback="still-strong"|"natural"|"too-much"|"no-difference"|"unsure";
+export function refineGain(current:number,feedback:GainFeedback,kind:"Peak"|"Dip"){
+ requireThat(Number.isFinite(current)&&current>=-3&&current<=0&&Number.isInteger(current*2),"Invalid gain");
+ if(kind==="Dip"||feedback==="no-difference"||feedback==="unsure")return {gain:0,abstain:true};
+ if(feedback==="natural")return {gain:current,abstain:false};
+ if(feedback==="still-strong")return {gain:Math.max(-3,current-.5),abstain:false};
+ if(feedback==="too-much")return {gain:Math.min(0,current+.5),abstain:false};
+ throw Error("Invalid feedback");
+}

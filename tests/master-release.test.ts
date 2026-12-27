@@ -33,3 +33,13 @@ test('FR comments and strict numeric data',async()=>{
  const fr=await parseFR('* UsyTrace export\nFrequency, SPL\n20,90\n1000,91\n20000,89\n');
  assert.deepEqual(fr.hz,[20,1000,20000]);await assert.rejects(()=>parseFR('*comment\n20,90\n20,91'));
 });
+import {estimateShape,refineGain} from '../src/domain/calibration.ts';
+test('conservative feedback and coupled digital Q bracket',()=>{
+ assert.equal(refineGain(-.5,'still-strong','Peak').gain,-1);
+ assert.equal(refineGain(-3,'still-strong','Peak').gain,-3);
+ assert.equal(refineGain(-.5,'too-much','Peak').gain,0);
+ assert.equal(refineGain(-2,'unsure','Peak').abstain,true);
+ assert.equal(refineGain(-2,'natural','Dip').gain,0);
+ const o=[{lo:2400,center:3000,hi:3700,cut:-1,reseated:false},{lo:2450,center:3000,hi:3750,cut:-.5,reseated:true}];
+ const e=estimateShape(o,'Peak',48000);assert.equal(e.shape?.g,-.5);assert.ok(e.shape?.kind==='PK'&&e.shape.q>=.3&&e.shape.q<=10);assert.equal(estimateShape(o,'Dip',48000).shape,null);
+});

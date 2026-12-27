@@ -32,3 +32,6 @@ A/B matches a 3–20 s same excerpt offline with separate attenuation; no valida
 short-excerpt perceptual loudness claim. Only experimental votes and local
 feedback can be saved; no scientific pooling or automatic target acceptance.
 See [OWNER_TESTING.md](OWNER_TESTING.md) and PROJECT_STATUS.md for validation.
+
+### Consolidated checkpoint
+First CI on 7f91109: 14/16 groups passed; two failures recorded in PROJECT_STATUS.md, next run required. All 39 Node tests passed locally at checkpoint. Subsequent public-shell + local calibration changes must pass fresh CI. Physical Android playback, true acoustic SPL, subjective validity, installability / HTTPS smoke remain separate; not certified. Experimental Owner Testing runtime gates remain mandatory.

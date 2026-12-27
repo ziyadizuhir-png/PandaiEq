@@ -24,3 +24,13 @@ Branch implementation/functional-mvp-cross-rig, PR #7. Baseline 4521fea8a767f875
 - **Next:** owner-controlled private testing and scientific gate closure; do not begin Phase 11 or 12.
 
 Run Node 24: npm test; npm run build; node scripts/serve.mjs. For Android testing, use CI shell and local loopback owner-start.py with authorized original reference files.
+
+## Consolidated owner testing — checkpoint (2026-12-27)
+Owner explicitly requires seven directly visible controls. New tune-seven-v1 keeps the original shapes, inserts Mid Body 800 Hz Q1 ±3 dB, and preserves legacy six values and 480-point target hash with Mid Body=0. Separate research profiles and historical evidence retain their versions; no automatic scientific learning or cross-rig raw conversion.
+- Baseline dc941aa376705892b38d10fb6f5f18a1acf46c98; checkpoint 7f91109f9beb4e315e3af11168f340fe5d6f2d32. PR #7 remains open.
+- Persistent source: checked bank transitions use 25 ms priming + 35 ms complementary crossfade; no source recreation on ordinary EQ/bypass/A/B swaps. Full track loops by default with 10 ms edge fades. Manual marker edits leave active loop unchanged until applied. Loop application and seek can restart the source with fades.
+- First CI run 52075266065: 14/16 groups pass, DSP max 8.57e-6 dB / 4.16e-7 rad / 2.13e-7 PCM. Silent-sink bank swap 76.9–78.3 ms; A/B 66.1–70.4 ms; graph p50/p95 4.30/6.38 ms, fit button 118.13/142.84 ms on desktop Chromium runner. **Not total slider-to-audible latency.** Two failures: six-value assertion and blind prepare race; fixed for next CI, pending verification.
+- Guided bounded 200–8000 Hz (selectable subrange), six-second max, analytical phase and audio clock, tuned path default, explicit neutral diagnostic. 0.005 digital amplitude, two-second rest, runtime checks. No physical output/SPL certification.
+- Automatic seven-control STFT rankings use cached spectra and a fitted snapshot; absence of a suitable excerpt is an abstention. No automatic excerpt switching in full-track mode. Local correction proposed from repeated bracket and bounded cut feedback; acceptance requires paired fit review and explicit owner confirmation. Conflicts require targeted review, not silent removal.
+- Public-safe PWA build excludes all reference TXT, has generated PNG 192/512 icons, local hash-verified setup and explicit update. GitHub Pages deploy job gated by passing software CI and repository/environment permissions. No deployment claim until actual HTTPS URL verified.
+- Physical Android/DAC verification, audible impressions, full drag latency, preference qualification and asset/reference rights remain distinct gates. No Phase 11/12 work.
