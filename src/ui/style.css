@@ -50,7 +50,7 @@ button.danger:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 #toast[hidden]{display:none!important}
 #toast-text{flex:1;min-width:0;overflow-wrap:anywhere}
 #toast-close{min-width:44px;min-height:44px;padding:0;color:inherit;font-size:20px;line-height:1;flex-shrink:0}
-@media(min-width:960px){
+ @media(min-width:960px){
  .shell{max-width:980px}
  #dock,#cal-dock{width:min(100%,980px)}
  #tune:not([hidden]){grid-template-columns:minmax(360px,1.05fr) minmax(360px,1fr);align-items:start;column-gap:20px}
@@ -58,4 +58,26 @@ button.danger:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
  #tune>.graph-card{grid-column:1;grid-row:3 / span 9;position:sticky;top:16px}
  #tune>.section-title,#tune>#sliders,#tune>details,#tune>#realized-status,#tune>#tune-status,#tune>#cal-preview-status,#tune>#clear-cal-preview,#tune>.action-row,#tune>.link-row{grid-column:2}
 }
+
+/* Phase 4: mobile-first Tune layout (360-390 px) */
+nav{grid-template-columns:repeat(4,1fr)}
+#tune>.graph-card{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(8px);padding:8px 10px}
+.graph-head{gap:6px;margin-bottom:4px;flex-wrap:nowrap}
+.graph-modes{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.mode-btn{min-height:32px;padding:4px 10px;border:0;border-radius:7px;font-size:12px;background:transparent;color:var(--muted)}
+.mode-btn[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+#graph-range{font-family:ui-monospace,monospace;font-size:11px;margin-left:auto;white-space:nowrap}
+.graph-card #expand{min-height:32px;padding:4px 6px;font-size:11px;white-space:nowrap}
+.control .track{position:relative}
+.control .track .rail{position:absolute;left:8px;right:8px;top:50%;height:5px;transform:translateY(-50%);border-radius:999px;background:color-mix(in srgb,var(--muted) 28%,var(--bg));pointer-events:none;z-index:0}
+.control .track .fill{position:absolute;top:50%;height:5px;transform:translateY(-50%);border-radius:999px;background:var(--accent);left:calc(8px + (100% - 16px)*var(--fill-left, .5));width:calc((100% - 16px)*var(--fill-width, 0));pointer-events:none;z-index:0}
+.control .track input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
+.control .track input[type=range]::-webkit-slider-runnable-track{height:5px;background:transparent}
+.control .track input[type=range]::-moz-range-track{height:5px;background:transparent}
+.control .track input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7.5px;border-radius:999px;background:var(--ink);border:2.5px solid var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.control .track input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:999px;background:var(--ink);border:2.5px solid var(--accent)}
+.control,.control.master{min-height:46px}
+#toast{top:auto;bottom:calc(126px + env(safe-area-inset-bottom))}
+#cal-preview-status:empty{display:none}
+
 
