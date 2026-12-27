@@ -1,4 +1,11 @@
-# Phase 3: workflow improvements — 27 Dec 2026 (branch `feat/phase3-workflow`, awaiting approval)
+# Phase 4: mobile-first UI/UX (360–390 px) — 27 Dec 2026 (branch `feat/phase4-ui-ux`, awaiting approval)
+- `src/ui/graph.ts` & `index.html`: switched `#graph` to `±10 dB` default (auto-expanding in 5 dB steps) with `Respons` / `Ralat` (error from target, `±2 dB` auto-expanding) view toggle and range badge `#graph-range`.
+- `src/ui/style.css` & `src/ui/main.ts`: made `#tune > .graph-card` sticky on mobile; added centre-fill sliders (`.rail` + `.fill` from default value, not left edge); anchored `#toast` above `#dock` so it never covers the header or `Pilih IEM`; hid `#cal-preview-status` and `#clear-cal-preview` when inactive via `syncCalPreviewUI()`.
+- `index.html`: added 4th bottom-nav tab `Lab` (`#lab` hub uniting Calibration, Learning/Projection, Mid Body, Feedback, Diagnostics, Backup & Settings) and tightened Malay labels on `#tune`.
+- Verification: `npx -y -p typescript@5.8.3 tsc --noEmit` **0 errors**, `npm test` **53/53 PASS**, `npm run build` **PASS**, `static.py` **245 unique IDs valid**, `check.ts` **122 checks PASS**, `node --check dist/sw.js` **PASS**.
+
+## Earlier status
+# Phase 3: workflow improvements — 27 Dec 2026 (merged PR #14)
 - `src/domain/portable.ts` & `index.html`: added `equalizerAPO()` Equalizer APO PEQ text export as primary `#peq-apo` button (using combined EQ response `headroom()` preamp, converting shelf RBJ `S` to `Q` via `shelfQ()`, labelled experimental, blocked when fit is stale/queued/fitting). Unblocked `diagnosticPEQ()` for feasible approximate fits.
 - `index.html` & `src/ui/main.ts`: `#rig` now defaults to disabled placeholder (`Pilih rig…`) requiring explicit rig selection before import; secondary import settings moved into `Advanced`.
 - `src/domain/owner-draft.ts`: separated metadata compatibility from `aligned(1000)` density check so sparse FR (e.g. 3 pts/oct) reports a clear sparse-FR reason instead of a misleading metadata error (keeping strict `interp()` gap rule intact).

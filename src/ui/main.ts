@@ -34,6 +34,7 @@ import {bootRegistry} from "./references.ts";
 import {decodeLibrary as decodeLib,recoverLibrary as recoverLib} from "./library.ts";
 import type {Item,BodyRevision,QuarantinedRecord} from "./library.ts";
 import {renderCurveGraph} from "./graph.ts";
+import type {GraphMode} from "./graph.ts";
 bindToastEvents();
 const registration="serviceWorker" in navigator?navigator.serviceWorker.register("./sw.js").catch(()=>null):Promise.resolve(null);
 const registry=await bootRegistry();
@@ -79,7 +80,14 @@ let timer=0,frequency=1000,mode="guided",direction=1,markers:{id:string;f:number
 let loopMode:"Full Track"|"Smart Loop"|"Manual Loop"="Full Track";
 let locked=false,loop=[0,12],suggestion=false,condition="A",blind=false;
 const calibrationPages=new Set(["calibration","sweep","markers","refinement","repeatability","calmusic","calresult"]);
-const hashSafePages=new Set(["tune","iems","import","sound","export","backup","listen","calibration","settings","feedback","diagnostics","research"]);
+const hashSafePages=new Set(["tune","iems","import","sound","export","backup","listen","calibration","settings","feedback","diagnostics","research","lab"]);
+let graphMode:GraphMode="resp";
+function syncCalPreviewUI(text=""){
+ const active=!!calSelected||!!items.find(x=>x.id===current)?.activeCalibrationId||!!calPaired;
+ if(text)set("cal-preview-status",text);
+ $("cal-preview-status").hidden=!active&&!text;
+ $("clear-cal-preview").hidden=!active;
+}
 function haltCursor(){clearInterval(timer);timer=0;if(player?.snapshot.state==="tone"||player?.sweepPaused)player.stop("Calibration signal stopped");set("sweep-run","Start sweep");set("sweep-status","Stopped · audio muted")}
 function go(name:string,syncHash=true,clearToast=true){if(!$(name)?.classList.contains("page"))return;
  const changed=name!==page;
@@ -102,7 +110,7 @@ document.querySelector(".wordmark")!.addEventListener("click",e=>{e.preventDefau
 window.addEventListener("hashchange",()=>{const target=location.hash.slice(1);if(hashSafePages.has(target)&&target!==page)go(target,false)});
 initTheme();
 click("theme",toggleTheme);click("settings-theme",toggleTheme);
-function invalidate(keepPlaying=false){if(!keepPlaying){liveQueued=false;liveFitting=false}fitControls=null;if(currentRealized)previousRealized=currentRealized;currentRealized=null;invalidateTrial();invalidateResearch();set("realized-status","Requested response only · no current fit");calHeard.clear();calPaired=null;set("cal-preview-status","Calibration inactive · simulation only");if(!keepPlaying)player?.invalidateFit("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);debounce=0;result=null;renderSmartButtons();graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
+function invalidate(keepPlaying=false){if(!keepPlaying){liveQueued=false;liveFitting=false}fitControls=null;if(currentRealized)previousRealized=currentRealized;currentRealized=null;invalidateTrial();invalidateResearch();set("realized-status","Requested response only · no current fit");calHeard.clear();calPaired=null;syncCalPreviewUI("");if(!keepPlaying)player?.invalidateFit("Draft changed · muted");fitId=null;generation++;projected=null;sourceSound=null; $("project-graph").replaceChildren();set("project-status",""); $("project-export").setAttribute("disabled","");guard.begin();worker?.terminate();worker=null;clearTimeout(fitTimer);clearTimeout(debounce);debounce=0;result=null;renderSmartButtons();graph("graph");set("tune-status","Target manual · fit belum dikira.");renderDiagnostics()}
 function snapshot(){undoStack.push({z,ref,basis,parent,current});if(undoStack.length>100)undoStack.shift()}
 const names=["Master Tilt","Bass","Warmth","Mid Body","Vocals","Clarity","Air"],desc=["Overall balance","Tambahan · 105 Hz","Warmth · 300 Hz","Mid Body · 800 Hz","Presence · 2 kHz","Detail · 5 kHz","Upper · 10 kHz"];
 const fmt=(n:number,i:number)=>(n>0?"+":"")+n.toFixed(1)+(i===0?" dB/oct":" dB");
@@ -126,8 +134,8 @@ function adjust(i:number,v:number,remember=true){
 names.forEach((name,i)=>{
  const row=document.createElement("div");row.className="control"+(i===0?" master":"");
  const label=document.createElement("label");label.htmlFor="slider-"+i;label.textContent=name;const sm=document.createElement("small");sm.textContent=desc[i];label.append(sm);
- const track=document.createElement("div");track.className="track";const tick=document.createElement("span");tick.className="tick";track.style.setProperty("--zero-ratio",String((initial[i]-ranges[i][0])/(ranges[i][1]-ranges[i][0])));tick.setAttribute("aria-hidden","true");
- const s=document.createElement("input");s.id="slider-"+i;s.type="range";s.min=String(ranges[i][0]);s.max=String(ranges[i][1]);s.step=i===0?".1":".5";s.setAttribute("aria-label",name);track.append(tick,s);
+ const track=document.createElement("div");track.className="track";const rail=document.createElement("span");rail.className="rail";const fill=document.createElement("span");fill.className="fill";fill.id="fill-"+i;const tick=document.createElement("span");tick.className="tick";track.style.setProperty("--zero-ratio",String((initial[i]-ranges[i][0])/(ranges[i][1]-ranges[i][0])));tick.setAttribute("aria-hidden","true");rail.setAttribute("aria-hidden","true");fill.setAttribute("aria-hidden","true");
+ const s=document.createElement("input");s.id="slider-"+i;s.type="range";s.min=String(ranges[i][0]);s.max=String(ranges[i][1]);s.step=i===0?".1":".5";s.setAttribute("aria-label",name);track.append(rail,fill,tick,s);
  const value=document.createElement("button");value.className="value";value.id="value-"+i;value.setAttribute("aria-label",name+" precision adjustment");value.setAttribute("aria-expanded","false");
  const panel=document.createElement("div");panel.className="precision";panel.hidden=true;
  for(const [label,d] of [["−",-1],["Reset",0],["+",1]] as const){const b=document.createElement("button");b.textContent=label;b.setAttribute("aria-label",name+" "+label);b.onclick=()=>adjust(i,d===0?initial[i]:z[i]+d*(i===0?.1:.5));panel.append(b)}
@@ -137,11 +145,24 @@ names.forEach((name,i)=>{
 });
 click("undo",()=>{const h=undoStack.pop();if(!h)return;const live=canLiveTune()&&h.current===current&&h.ref.id===ref.id;if(!live)invalidate();else{invalidateTrial();calHeard.clear()}if(current!==h.current||ref.id!==h.ref.id){markers=[];selected=null;set("marker-count","0")}({z,ref,basis,parent,current}=h);saveDraftTuning(current,z,basis);render();if(current&&scope(items.find(x=>x.id===current)))autoFitItem=current;if(live)queueLiveFit();else scheduleFit()});
 click("reset",()=>{snapshot();const live=canLiveTune();if(!live)invalidate();z=initial;basis=sevenBasis;saveDraftTuning(current,z,basis);render();if(live)queueLiveFit();else scheduleFit()});
+function setGraphMode(m:GraphMode){
+ graphMode=m;
+ $("graph-mode-resp").setAttribute("aria-pressed",String(m==="resp"));
+ $("graph-mode-err").setAttribute("aria-pressed",String(m==="err"));
+ graph("graph");
+}
+click("graph-mode-resp",()=>setGraphMode("resp"));
+click("graph-mode-err",()=>setGraphMode("err"));
 function graph(id:string,rr=ref,zz=z,bb=basis,body:number|undefined=undefined){
- renderCurveGraph(id,rr,zz,bb,{measurement:items.find(i=>i.id===current)?.measurement??null,result,fitFs,importedTarget},body);
+ renderCurveGraph(id,rr,zz,bb,{measurement:items.find(i=>i.id===current)?.measurement??null,result,fitFs,importedTarget,mode:graphMode},body);
 }
 function render(){set("current",items.find(x=>x.id===current)?.measurement.model??"Tiada IEM dipilih");set("context","JM-1 DF · "+ref.family+" · Pilot v1"+(items.find(x=>x.id===current)?.anchor?" · reviewed draft":scope(items.find(x=>x.id===current))?" · owner experimental":" · graph only"));set("sound-ref","JM-1 DF · "+ref.family);inp("sound-reference").value=ref.id;set("export-meta",ref.id+" · manual draft · reference aligned at 1 kHz before controls");
- names.forEach((n,i)=>{inp("slider-"+i).value=String(z[i]);inp("slider-"+i).setAttribute("aria-valuetext",fmt(z[i],i));set("value-"+i,fmt(z[i],i))});
+ names.forEach((n,i)=>{
+  inp("slider-"+i).value=String(z[i]);inp("slider-"+i).setAttribute("aria-valuetext",fmt(z[i],i));set("value-"+i,fmt(z[i],i));
+  const span=ranges[i][1]-ranges[i][0],defRatio=(initial[i]-ranges[i][0])/span,valRatio=(z[i]-ranges[i][0])/span;
+  const fillEl=document.getElementById("fill-"+i);
+  if(fillEl){fillEl.style.setProperty("--fill-left",String(Math.min(defRatio,valRatio)));fillEl.style.setProperty("--fill-width",String(Math.abs(valRatio-defRatio)))}
+ });
  set("sound-values",names.map((n,i)=>n+" "+fmt(z[i],i)).join(" · "));graph("graph");graph("sound-graph");renderRevisions();if(page==="sound")renderEvidence();
  ($("undo") as HTMLButtonElement).disabled=!undoStack.length;($("fit") as HTMLButtonElement).disabled=!scope(items.find(x=>x.id===current));
 }
@@ -227,11 +248,11 @@ function startFit(){
  let status="Fitted quantized draft · not applied";
  if(previousRealized){try{const d=ownerEligible()?compareOwnerRealized(previousRealized,snapshotFit):compareRealized(previousRealized,snapshotFit);status=d.reason??("Realized delta "+d.centeredPeakDb.toFixed(2)+" dB · local residual "+d.localResidual.toFixed(2)+" dB · not applied")}catch{}}
  set("realized-status",status);
- set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");renderSmartButtons();if(e.data.calibrationPreview){calPaired=e.data.calibrationPreview;const p=e.data.calibrationPreview.preservation;set("cal-preview-status","Paired draft: residual "+p.maxDb.toFixed(2)+" dB · "+(p.conflict?"review conflict":e.data.calibrationActive?"Accepted experimental local correction":"numerical candidate · NOT applied"))}if(player&&ownerEligible()&&player.snapshot.state!=="tone"&&page!=="blind-study"&&page!=="research"&&!(player.snapshot.state==="playing"&&player.preparedIdentity?.startsWith("neutral:"))&&!(player.snapshot.state==="playing"&&player.snapshot.bypass)){const active=player,outputRev=ownerAudioRev;checkingFit=true;renderPlayer();try{await active.setFittedState(result!,fs,++playRevision,snapshotFit.identity,()=>guard.current()===rev&&player===active&&ownerEligible()&&outputRev===ownerAudioRev);if(guard.current()===rev&&player===active)set("realized-status",snapshotFit.triage?"Current fit checked · ready":"Approximate fit · residual exceeds triage · not qualified")}catch(e){if(guard.current()===rev&&player===active){set("realized-status","New fit not applied; previous checked bank retained where safe: "+String(e))}}finally{checkingFit=false}renderPlayer()}if(guard.current()===rev){if(liveQueued)set("realized-status","Latest submitted bank checked · newer slider values queued");finishLiveFit()}};
+ set("tune-status","Draf numerik · "+result!.reason);renderDiagnostics();graph("graph");renderSmartButtons();if(e.data.calibrationPreview){calPaired=e.data.calibrationPreview;const p=e.data.calibrationPreview.preservation;syncCalPreviewUI("Paired draft: residual "+p.maxDb.toFixed(2)+" dB · "+(p.conflict?"review conflict":e.data.calibrationActive?"Accepted experimental local correction":"numerical candidate · NOT applied"))}if(player&&ownerEligible()&&player.snapshot.state!=="tone"&&page!=="blind-study"&&page!=="research"&&!(player.snapshot.state==="playing"&&player.preparedIdentity?.startsWith("neutral:"))&&!(player.snapshot.state==="playing"&&player.snapshot.bypass)){const active=player,outputRev=ownerAudioRev;checkingFit=true;renderPlayer();try{await active.setFittedState(result!,fs,++playRevision,snapshotFit.identity,()=>guard.current()===rev&&player===active&&ownerEligible()&&outputRev===ownerAudioRev);if(guard.current()===rev&&player===active)set("realized-status",snapshotFit.triage?"Current fit checked · ready":"Approximate fit · residual exceeds triage · not qualified")}catch(e){if(guard.current()===rev&&player===active){set("realized-status","New fit not applied; previous checked bank retained where safe: "+String(e))}}finally{checkingFit=false}renderPlayer()}if(guard.current()===rev){if(liveQueued)set("realized-status","Latest submitted bank checked · newer slider values queued");finishLiveFit()}};
  // Structured clone snapshots; composition and optimization both run off the UI thread.
  const bind=calBinding(),record=item.calibrations?.find(x=>x.id===(item.activeCalibrationId??calSelected));
  const calibration=record&&bind&&equalBinding(record.binding,bind)?{record,binding:bind,active:item.activeCalibrationId===record.id}:null;
- if(item.activeCalibrationId&&!calibration){w.terminate();worker=null;clearTimeout(fitTimer);liveFitting=false;liveQueued=false;set("cal-preview-status","Accepted calibration binding changed · targeted revalidation required");set("tune-status","Fit blocked pending calibration review or explicit Clear calibration");return}
+ if(item.activeCalibrationId&&!calibration){w.terminate();worker=null;clearTimeout(fitTimer);liveFitting=false;liveQueued=false;syncCalPreviewUI("Accepted calibration binding changed · targeted revalidation required");set("tune-status","Fit blocked pending calibration review or explicit Clear calibration");return}
  const prevBank=currentRealized&&currentRealized.iemId===item.id&&currentRealized.measurementHash===item.measurement.curve.hash&&currentRealized.fs===fs?currentRealized.bank:undefined;
  w.postMessage({revision:rev,calibration,domain:{ref,measurement:item.measurement,controls:submittedControls,basis,review:item.review,ownerDraft:item.anchor?undefined:item.ownerDraft},options:{fs,slots:10,mixed:false,budget:6500,...(prevBank?{initialBank:prevBank}:{})}});
 }
