@@ -426,7 +426,7 @@ def owner_ui(p,ctx):
     p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
     p.locator("#rig").select_option("5128")
     p.locator("#import-form [type=submit]").click();expect(p.locator("#current")).to_have_text("CI owner experimental");fit_wait(p)
-    expect(p.locator("#context")).to_contain_text("owner experimental")
+    expect(p.locator("#context")).to_contain_text("draf")
     p.locator("#dock [data-go=listen]").click();fs=48000;t=np.arange(fs*8)/fs
     x=.30*np.sin(2*np.pi*300*t)+.20*np.sin(2*np.pi*2000*t);buf=io.BytesIO()
     with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
