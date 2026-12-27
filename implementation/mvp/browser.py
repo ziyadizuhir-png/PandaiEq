@@ -497,7 +497,7 @@ def owner_ui(p,ctx):
     flags=json.loads(p.locator("#owner-checks").text_content())
     assert flags["audioEnabled"] and flags["neutralEnabled"] and flags["runtimeChecksRequired"] and not flags["scientificQualificationEnabled"] and not flags["physicalOutputValidated"] and "productionEligible" not in flags,flags
     data,_=download(p,"#feedback-export");record=json.loads(data)
-    assert record["qualified"] is False and len(record["observations"])==2 and all(not x["qualified"] for x in record["observations"])
+    assert record["qualified"] is False and len(record["observations"])==3 and all(not x["qualified"] for x in record["observations"])
     p.screenshot(path=str(OUT/"owner-testing.png"),full_page=True)
     expect(p.locator("#player-sub")).to_contain_text("muted")
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");expect(p.locator("#play-owner")).to_be_disabled()
