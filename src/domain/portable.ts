@@ -1,7 +1,7 @@
 // Native-domain manual target application, never automatic across environments.
 import {equalAnchor} from "./environment.ts";
 import type {Anchor,ManualSound} from "./environment.ts";
-import {restoreProfile,pilot,target,targetGrid,renderText,compose} from "./target.ts";
+import {restoreProfile,pilot,isSeven,target,targetGrid,renderText,compose} from "./target.ts";
 import type {Reference,Review} from "./registry.ts";
 import type {Measurement} from "./fr.ts";
 import {sha,freeze} from "./fr.ts";
@@ -10,8 +10,8 @@ import type {RealizedFit} from "./realization.ts";
 export async function prepareNativeAutoEq(source:ManualSound,destination:Anchor|null,r:Reference,m:Measurement,review:Review|undefined,consent:boolean){
  requireThat(consent===true&&destination&&equalAnchor(source.anchor,destination),"Compatible native target and explicit consent required");
  const p=await restoreProfile(JSON.stringify(source.profile),[r]);
- requireThat(destination.referenceId===r.id&&destination.referenceHash===r.curve.hash&&JSON.stringify(p.basis)===JSON.stringify(pilot),"Pilot reference identity mismatch");
- const desired=compose(r,m,p.controls,pilot,review,targetGrid);
+ requireThat(destination.referenceId===r.id&&destination.referenceHash===r.curve.hash&&(JSON.stringify(p.basis)===JSON.stringify(pilot)||isSeven(p.basis)),"Pilot reference identity mismatch");
+ const desired=compose(r,m,p.controls,p.basis,review,targetGrid);
  return freeze({profile:p,anchor:destination,desired,measurementHash:m.curve.hash,calibration:null,autoApply:false as const,status:"native manual draft" as const});
 }
 export async function portableFiles(r:Reference,p:ManualSound["profile"],anchor:Anchor|null){

@@ -12,7 +12,7 @@ export type Suggestion={start:number;end:number;duration:number;contrast:number;
 const median=(a:number[])=>{const b=a.slice().sort((x,y)=>x-y);return b.length%2?b[b.length>>1]:(b[b.length/2-1]+b[b.length/2])/2};
 export function analyze(channels:readonly Float32Array[],fs:number):Analysis{
  const started=performance.now();
- requireThat([44100,48000,96000].includes(fs)&&channels.length>=1&&channels.length<=2&&channels[0].length<=300*fs&&channels.every(x=>x.length===channels[0].length),"Invalid PCM/rate");
+ requireThat([44100,48000,96000].includes(fs)&&channels.length>=1&&channels.length<=2&&channels[0].length*channels.length*4<=256*1024*1024&&channels.every(x=>x.length===channels[0].length),"Invalid PCM/rate");
  const length=channels[0].length,seconds=Math.floor(length/fs),last=Math.min(FFT/2,Math.floor(20000*FFT/fs)),first=Math.max(1,Math.ceil(20*FFT/fs));
  const hz=Float64Array.from({length:last-first+1},(_,i)=>(i+first)*fs/FFT);
  const rev=new Uint16Array(FFT),cos=new Float64Array(FFT/2),sin=new Float64Array(FFT/2),hann=new Float64Array(FFT);

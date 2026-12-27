@@ -13,3 +13,15 @@ export function stimulus(kind:"step"|"warble"|"sweep",fc:number,fs:number,second
  }
  return {pcm:x,fs,cap,minimumRestSeconds:2,playbackAuthorized:false as const}
 }
+
+// Bounded logarithmic sweep; frequency comes from the same analytic phase
+// and audio-clock offset, with a fresh short ramp on each resumed segment.
+export function sweepFrequency(lo:number,hi:number,seconds:number,reverse:boolean,t:number){
+ const u=Math.max(0,Math.min(1,t/seconds));return reverse?hi*(lo/hi)**u:lo*(hi/lo)**u;
+}
+export function logSweep(lo:number,hi:number,fs:number,seconds=6,reverse=false,offset=0){
+ requireThat([lo,hi,fs,seconds,offset].every(Number.isFinite)&&[44100,48000,96000].includes(fs)&&lo>=200&&hi<=8000&&hi>lo&&seconds>=1&&seconds<=6&&offset>=0&&offset<seconds-.05,"Invalid bounded sweep");
+ const n=Math.round((seconds-offset)*fs),x=new Float32Array(n),fade=Math.round(.025*fs),start=reverse?hi:lo,k=Math.log((reverse?lo:hi)/start)/seconds;
+ for(let i=0;i<n;i++){const t=offset+i/fs,phase=2*Math.PI*start*Math.expm1(k*t)/k,r=Math.min(1,i/fade,(n-1-i)/fade);x[i]=.005*(.5-.5*Math.cos(Math.PI*r))*Math.sin(phase)}
+ return x;
+}

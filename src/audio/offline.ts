@@ -12,11 +12,11 @@ export function renderPCM(input:Float32Array,bank:readonly Filter[],fs:number,at
  return {pcm:y,samplePeak:peak,clipped:peak>1,truePeakCertified:false,playbackAuthorized:false};
 }
 export async function decodeFile(file:File){
- requireThat(file.size<=32*1024*1024,"File exceeds offline diagnostic limit");
+ requireThat(file.size<=128*1024*1024,"File exceeds offline diagnostic limit");
  // Context is not connected to destination; decode only.
  const c=new OfflineAudioContext(2,1,48000);
  const audio=await c.decodeAudioData(await file.arrayBuffer());
- requireThat(audio.duration<=300&&audio.numberOfChannels<=2,"Audio too long or unsupported channels");
+ requireThat(audio.length*audio.numberOfChannels*4<=256*1024*1024&&audio.numberOfChannels<=2,"Audio too long or unsupported channels");
  let peak=0;for(let c=0;c<audio.numberOfChannels;c++)for(const x of audio.getChannelData(c)){requireThat(Number.isFinite(x),"Nonfinite decoded PCM");peak=Math.max(peak,Math.abs(x))}
  if(peak>1)for(let c=0;c<audio.numberOfChannels;c++){const x=audio.getChannelData(c);for(let i=0;i<x.length;i++)x[i]/=peak}
  return audio;

@@ -2,26 +2,26 @@
 // No production caller can qualify listening until a trusted runtime gate exists.
 import {verifyAudioGate} from "../audio/offline.ts";
 import {freeze,sha} from "./fr.ts";
-import {initial,pilot,preference,ranges,targetGrid,validateControls} from "./target.ts";
-import type {Six} from "./target.ts";
+import {initial,pilot,sevenBasis,preference,ranges,targetGrid,validateControls} from "./target.ts";
+import type {Six,Controls} from "./target.ts";
 import type {Reference} from "./registry.ts";
 import type {Anchor} from "./environment.ts";
 import {equalAnchor} from "./environment.ts";
 import type {RealizedFit} from "./realization.ts";
 import {requireThat} from "../dsp/biquad.ts";
 const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
-export type Observation=Readonly<{schema:1;id:string;at:string;profileRevision:string|null;basisVersion:"pilot-v1";anchor:Anchor;deviceGroup:string;unitId:string;measurementHash:string;controls:Six;derived:number[];fitIdentity:string;bankHash:string;calibrationBinding:string|null;excerptHash:string|null;consent:boolean;comparison:null|{trialId:string;vote:"A"|"B"|"tie"|"skip";repeat:boolean};confidence:"unknown"|"low"|"medium"|"high";repeatability:"unknown"|"consistent"|"inconsistent";uncertainty:"unknown";qualified:false;digest:string}>;
-export async function draftObservation(ref:Reference,z:Six,fit:RealizedFit,details:{profileRevision:string|null;deviceGroup:string;unitId:string;excerptHash:string|null;consent:boolean}):Promise<Observation>{
- validateControls(z,pilot);
- requireThat(fit.basisVersion===pilot.version&&fit.triage&&fit.feasible&&fit.calibrationBinding===null&&fit.anchor.referenceId===ref.id&&fit.anchor.referenceHash===ref.curve.hash,"Only compatible uncalibrated pilot fit");
- const v={schema:1 as const,id:crypto.randomUUID(),at:new Date().toISOString(),...details,basisVersion:"pilot-v1" as const,anchor:fit.anchor,measurementHash:fit.measurementHash,controls:[...z] as unknown as Six,derived:preference(ref,z,pilot,targetGrid),fitIdentity:fit.identity,bankHash:fit.bankHash,calibrationBinding:null,comparison:null,confidence:"unknown" as const,repeatability:"unknown" as const,uncertainty:"unknown" as const,qualified:false as const};
+export type Observation=Readonly<{schema:1;id:string;at:string;profileRevision:string|null;basisVersion:"pilot-v1"|"tune-seven-v1";anchor:Anchor;deviceGroup:string;unitId:string;measurementHash:string;controls:Controls;derived:number[];fitIdentity:string;bankHash:string;calibrationBinding:string|null;excerptHash:string|null;consent:boolean;comparison:null|{trialId:string;vote:"A"|"B"|"tie"|"skip";repeat:boolean};confidence:"unknown"|"low"|"medium"|"high";repeatability:"unknown"|"consistent"|"inconsistent";uncertainty:"unknown";qualified:false;digest:string}>;
+export async function draftObservation(ref:Reference,z:Controls,fit:RealizedFit,details:{profileRevision:string|null;deviceGroup:string;unitId:string;excerptHash:string|null;consent:boolean}):Promise<Observation>{
+ const basis=fit.basisVersion===sevenBasis.version?sevenBasis:pilot;validateControls(z,basis);
+ requireThat(fit.basisVersion===basis.version&&fit.triage&&fit.feasible&&fit.calibrationBinding===null&&fit.anchor.referenceId===ref.id&&fit.anchor.referenceHash===ref.curve.hash,"Only compatible uncalibrated pilot fit");
+ const v={schema:1 as const,id:crypto.randomUUID(),at:new Date().toISOString(),...details,basisVersion:basis.version as "pilot-v1"|"tune-seven-v1",anchor:fit.anchor,measurementHash:fit.measurementHash,controls:[...z] as unknown as Controls,derived:preference(ref,z,basis,targetGrid),fitIdentity:fit.identity,bankHash:fit.bankHash,calibrationBinding:null,comparison:null,confidence:"unknown" as const,repeatability:"unknown" as const,uncertainty:"unknown" as const,qualified:false as const};
  return freeze({...v,digest:await sha(JSON.stringify(v))});
 }
 export async function restoreObservation(raw:any,refs:readonly Reference[]):Promise<Observation>{
- requireThat(raw?.schema===1&&typeof raw.id==="string"&&Number.isFinite(Date.parse(raw.at))&&raw.basisVersion==="pilot-v1"&&raw.qualified===false&&typeof raw.consent==="boolean"&&raw.calibrationBinding===null&&raw.comparison===null&&raw.confidence==="unknown"&&raw.repeatability==="unknown"&&raw.uncertainty==="unknown"&&typeof raw.deviceGroup==="string"&&raw.deviceGroup.trim()&&typeof raw.unitId==="string"&&raw.unitId.trim()&&[raw.anchor?.environmentHash,raw.anchor?.referenceHash,raw.measurementHash,raw.fitIdentity,raw.bankHash].every(hash)&&(raw.excerptHash===null||hash(raw.excerptHash))&&(raw.profileRevision===null||typeof raw.profileRevision==="string"),"Invalid or unqualified observation");
+ requireThat(raw?.schema===1&&typeof raw.id==="string"&&Number.isFinite(Date.parse(raw.at))&&["pilot-v1","tune-seven-v1"].includes(raw.basisVersion)&&raw.qualified===false&&typeof raw.consent==="boolean"&&raw.calibrationBinding===null&&raw.comparison===null&&raw.confidence==="unknown"&&raw.repeatability==="unknown"&&raw.uncertainty==="unknown"&&typeof raw.deviceGroup==="string"&&raw.deviceGroup.trim()&&typeof raw.unitId==="string"&&raw.unitId.trim()&&[raw.anchor?.environmentHash,raw.anchor?.referenceHash,raw.measurementHash,raw.fitIdentity,raw.bankHash].every(hash)&&(raw.excerptHash===null||hash(raw.excerptHash))&&(raw.profileRevision===null||typeof raw.profileRevision==="string"),"Invalid or unqualified observation");
  const ref=refs.find(r=>r.id===raw.anchor.referenceId&&r.curve.hash===raw.anchor.referenceHash);requireThat(ref,"Reference mismatch");
- validateControls(raw.controls,pilot);
- requireThat(JSON.stringify(preference(ref,raw.controls,pilot,targetGrid))===JSON.stringify(raw.derived),"Preference response mismatch");
+ const basis=raw.basisVersion===sevenBasis.version?sevenBasis:pilot;validateControls(raw.controls,basis);
+ requireThat(JSON.stringify(preference(ref,raw.controls,basis,targetGrid))===JSON.stringify(raw.derived),"Preference response mismatch");
  const {digest,...data}=raw;requireThat(await sha(JSON.stringify(data))===digest,"Observation integrity mismatch");
  return freeze(raw);
 }

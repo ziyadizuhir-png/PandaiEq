@@ -21,11 +21,11 @@ async()=>{
    await player.setLoop(.25,.75);await player.seek(.7);
    await player.play();await wait(180);
    let s=player.snapshot;check(s.state==="playing"&&s.position>=.25&&s.position<.7,"Loop not wrapping "+JSON.stringify(s));
-   let t=performance.now();await player.setCondition("A");const abMs=performance.now()-t;
+   const starts=player.snapshot.sourceStarts;let t=performance.now();await player.setCondition("A");const abMs=performance.now()-t;
    s=player.snapshot;check(s.condition==="A"&&s.state==="playing"&&s.position>=.25&&s.position<.75,"A/B state");
    await player.setCondition("B");
    t=performance.now();await player.setBank([{kind:"HS",fc:10000,g:-3,s:1}],fs,2);const fitSwitchMs=performance.now()-t;
-   check(player.snapshot.revision===2&&player.snapshot.state==="playing","Bank switch");
+   check(player.snapshot.revision===2&&player.snapshot.state==="playing"&&player.snapshot.sourceStarts===starts,"Bank switch continuity");
    player.setVolume(.1);await player.pause();s=player.snapshot;await wait(80);
    check(s.state==="muted"&&player.snapshot.position===s.position,"Pause moved cursor");
    await player.play();player.stop();await wait(80);check(player.snapshot.state==="muted"&&player.snapshot.position===.25,"STOP");
@@ -40,7 +40,7 @@ async()=>{
    await player.play();const pending=player.setCondition("A").catch(()=>{});player.stop();await pending;await wait(80);
    check(player.snapshot.state==="muted","Obsolete transition resumed");
    await player.clearLoop();await player.seek(1.95);await player.play();await wait(200);
-   check(player.snapshot.state==="muted"&&player.snapshot.reason==="Ended, muted","EOF");
+   check(player.snapshot.state==="playing"&&player.snapshot.position<.5,"Full track wraps");
    cases.push({fs,abMs,fitSwitchMs,routeEventSimulated:!!navigator.mediaDevices,ownerOutputEnabled:false});
   }finally{await player.close()}
  }

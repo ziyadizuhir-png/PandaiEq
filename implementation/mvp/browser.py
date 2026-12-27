@@ -196,8 +196,8 @@ def portability_audio(p,ctx):
 
 def touch_keyboard(p,ctx):
     load(p)
-    controls=["Master Tilt","Bass","Warmth","Vocals","Clarity","Air"]
-    defaults=["-1","0","0","0","0","0"]
+    controls=["Master Tilt","Bass","Warmth","Mid Body","Vocals","Clarity","Air"]
+    defaults=["-1","0","0","0","0","0","0"]
     expect(p.locator("#slider-0")).to_have_value("-1")
     assert abs(float(p.locator("#slider-1").evaluate("e=>e.parentElement.style.getPropertyValue('--zero-ratio')"))-1/3)<1e-10
     for i,name in enumerate(controls):
@@ -220,7 +220,7 @@ def touch_keyboard(p,ctx):
     p.locator("#theme").tap();expect(p.locator("html")).to_have_attribute("data-theme","light")
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     p.screenshot(path=str(OUT/"runtime-touch-light.png"),full_page=True)
-    return {"controls":6,"arrowKeys":True,"precisionTap":True,"asymmetricBass":True,"resetUndo":True,"lightTheme":True,"emulatedTouch":True,"screenReaderNotExecuted":True}
+    return {"controls":7,"arrowKeys":True,"precisionTap":True,"asymmetricBass":True,"resetUndo":True,"lightTheme":True,"emulatedTouch":True,"screenReaderNotExecuted":True}
 
 def performance(p,ctx):
     startup=[load(p) for _ in range(10)]
@@ -329,7 +329,7 @@ def smart_listening(p,ctx):
 def master_workflow(p,ctx):
     load(p);import_iem(p,"CI WP17 native","5128");p.locator("#fit").click();fit_wait(p)
     set_slider(p,2,1.5);d=fit_wait(p)
-    assert d["realized"]["bankHash"] and d["realized"]["basisVersion"]=="pilot-v1"
+    assert d["realized"]["bankHash"] and d["realized"]["basisVersion"]=="tune-seven-v1"
     expect(p.locator("#realized-status")).to_contain_text("Realized delta")
     go(p,"sound");p.locator("#device-group").fill("CI synthetic model");p.locator("#observe-consent").check();p.locator("#observe").click()
     expect(p.locator("#learning-status")).to_contain_text("1 draft observations")

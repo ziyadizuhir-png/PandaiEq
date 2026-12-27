@@ -21,13 +21,13 @@ async()=>{
    check(await rejects(()=>p.setVolume(.51)),"volume cap");
    await p.setLoop(.2,4.2);const m=await p.prepareOwnerComparison([],"neutral","test-b");check(m.eligible&&m.residual<=.1&&m.gain.every(g=>g<=1),"match");
    await p.setCondition("A");await p.play();await wait(100);check(p.conditionIdentity==="neutral","A identity");
-   const t=performance.now();await p.setCondition("B");const switchMs=performance.now()-t;check(p.conditionIdentity==="test-b","B identity");
+   const starts=p.snapshot.sourceStarts,t=performance.now();await p.setCondition("B");const switchMs=performance.now()-t;check(p.conditionIdentity==="test-b"&&p.snapshot.sourceStarts===starts,"B identity and persistent source");
    await p.setBypass(true);check(p.snapshot.bypass,"bypass");await p.setBypass(false);
    const transition=p.setFittedState(v,fs,2,"test-next").catch(()=>{});p.stop();await transition;check(p.snapshot.state==="muted","STOP raced fit");
    await p.play();window.dispatchEvent(new Event("pagehide"));await wait(30);check(p.snapshot.state==="muted","pagehide stop");
    navigator.mediaDevices?.dispatchEvent(new Event("devicechange"));check(p.snapshot.revision===-1&&await rejects(()=>p.play()),"route refit required");
    await p.arm();await p.setNeutralState(3);await p.play();p.stop();
-   await p.playTone("warble",1000);check(p.snapshot.state==="tone","tone not active");p.stop();check(p.snapshot.state==="muted","tone stop");check(await rejects(()=>p.playTone("step",1000)),"rest gate");
+   await p.playTone("warble",1000,true);check(p.snapshot.state==="tone","tone not active");p.stop();check(p.snapshot.state==="muted","tone stop");check(await rejects(()=>p.playTone("step",1000,true)),"rest gate");
    revokeOwnerTesting(session);check(await rejects(()=>p.play()),"revocation gate");
    cases.push({fs,neutral,measured,matchResidualLU:m.residual,switchMs,physicalRouteNotTested:true});
   }finally{await p.close();revokeOwnerTesting(session)}
