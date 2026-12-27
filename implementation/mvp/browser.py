@@ -69,6 +69,8 @@ def download(p,selector):
     return pathlib.Path(d.path()).read_bytes(),d.suggested_filename
 def answer(p,value):
     p.once("dialog",lambda d:d.accept(value) if d.type=="prompt" else d.accept())
+def open_details(p,sel):
+    p.locator(sel).evaluate("e=>{e.open=true}")
 def save_sound(p,value):
     p.locator("#revision").click()
     dlg=p.locator("dialog.app-dialog")
@@ -152,11 +154,11 @@ def ui_storage(p,ctx):
     assert len(txt.strip().splitlines())==480 and "5128" in name
     js,_=download(p,"#json");profile=json.loads(js)
     assert profile["profile"]["controls"]==[-1,1,.5,-1,0,0,0] and profile["autoApply"] is False
-    go(p,"sound");p.locator("#sound [data-go='backup']").click();backup,_=download(p,"#backup-json")
+    go(p,"sound");open_details(p,"#sound-advanced");p.locator("#sound [data-go='backup']").click();backup,_=download(p,"#backup-json")
     assert len(json.loads(backup)["items"])==3 and len(json.loads(backup)["sounds"])==1
     go(p,"iems");answer(p,"");p.locator(".record").filter(has_text="CI unknown").get_by_text("Delete",exact=True).click()
     expect(p.locator("#iem-list")).not_to_contain_text("CI unknown")
-    go(p,"sound");p.locator("#sound [data-go='backup']").click();answer(p,"")
+    go(p,"sound");open_details(p,"#sound-advanced");p.locator("#sound [data-go='backup']").click();answer(p,"")
     p.locator("#restore-file").set_input_files({"name":"synthetic-backup.json","mimeType":"application/json","buffer":backup})
     expect(p.locator("#restore-status")).to_contain_text("Restored locally")
     go(p,"iems");expect(p.locator("#iem-list")).to_contain_text("CI unknown")
@@ -194,7 +196,7 @@ def portability_audio(p,ctx):
     save_sound(p,"CI source");expect(p.locator("#revisions")).to_contain_text("CI source")
     import_iem(p,"CI 711","711");go(p,"sound")
     p.locator("#revisions .record").filter(has_text="CI source").get_by_text("Restore revision").click()
-    p.locator("#project-dest").select_option(label="CI 711 · jm1-df-pilot-v1-711")
+    open_details(p,"#sound-advanced");p.locator("#project-dest").select_option(label="CI 711 · jm1-df-pilot-v1-711")
     p.locator("#project").click();expect(p.locator("#toast")).to_contain_text("consent")
     p.locator("#project-consent").check();p.locator("#project").click()
     expect(p.locator("#project-status")).to_contain_text("Experimental target")
@@ -271,10 +273,10 @@ def target_import(p,ctx):
     set_slider(p,1,2);go(p,"sound");p.locator("#sound [data-go='export']").click()
     profile,_=download(p,"#json");txt,_=download(p,"#txt")
     go(p,"sound")
-    p.locator("#target-text").set_input_files({"name":"CI-target.txt","mimeType":"text/plain","buffer":txt})
+    open_details(p,"#sound-advanced");p.locator("#target-text").set_input_files({"name":"CI-target.txt","mimeType":"text/plain","buffer":txt})
     expect(p.locator("#target-text-status")).to_contain_text("graph only")
     expect(p.locator("#sound-graph path")).to_have_count(1)
-    p.locator("#sound [data-go='backup']").click()
+    open_details(p,"#sound-advanced");p.locator("#sound [data-go='backup']").click()
     p.locator("#restore-file").set_input_files({"name":"CI-profile.json","mimeType":"application/json","buffer":profile})
     expect(p.locator("#restore-status")).to_contain_text("Restored locally")
     go(p,"sound");expect(p.locator("#revisions")).to_contain_text("Imported manual preference")
@@ -364,7 +366,7 @@ def master_workflow(p,ctx):
     p.locator("#learn-reject").click();expect(p.locator("#learn-accept")).to_be_disabled()
     p.locator("#learn-rebuild").click();p.locator("#learn-accept").click()
     expect(p.locator("#revisions")).to_contain_text("Learned candidate")
-    p.locator("#sound [data-go=research]").click()
+    open_details(p,"#sound-advanced");p.locator("#sound [data-go=research]").click()
     p.locator("#body-slider").evaluate("(e)=>{e.value='1.5';e.dispatchEvent(new Event('input',{bubbles:true}))}")
     p.locator("#body-fit").click();expect(p.locator("#body-status")).to_contain_text("not applied",timeout=35000)
     p.locator("#body-save").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
@@ -385,10 +387,10 @@ def master_workflow(p,ctx):
     p.screenshot(path=str(OUT/"wp17-blind-locked.png"),full_page=True)
     p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");go(p,"sound")
     expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
-    p.locator("#observations").get_by_text("Delete draft").click()
+    open_details(p,"#learning-manage");p.locator("#observations").get_by_text("Delete draft").click()
     expect(p.locator("#learning-status")).to_contain_text("0 draft observations")
     p.locator("#learn-undo").click();expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
-    p.locator("#sound [data-go=research]").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
+    open_details(p,"#sound-advanced");p.locator("#sound [data-go=research]").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
     return {"synthetic":True,"quantizedDelta":True,"isolatedBody":True,"blindRequiresActualRate":True,"votesLockedUntilAudition":True,"draftPersistenceUndo":True,"personalCandidateAccepted":True}
 
 def lifecycle(p,ctx):
@@ -424,7 +426,7 @@ def owner_ui(p,ctx):
     p.locator("#fr").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":fixture("5128")})
     p.locator("#rig").select_option("5128")
     p.locator("#import-form [type=submit]").click();expect(p.locator("#current")).to_have_text("CI owner experimental");fit_wait(p)
-    expect(p.locator("#context")).to_contain_text("owner experimental")
+    expect(p.locator("#context")).to_contain_text("draf")
     p.locator("#dock [data-go=listen]").click();fs=48000;t=np.arange(fs*8)/fs
     x=.30*np.sin(2*np.pi*300*t)+.20*np.sin(2*np.pi*2000*t);buf=io.BytesIO()
     with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
@@ -481,7 +483,7 @@ def owner_ui(p,ctx):
     p.locator("#dock [data-go=listen]").click();p.locator("#lock-loop").click()
     p.locator("#smart-control").select_option("Warmth");p.locator("#smart-duration").select_option("6");p.locator("#suggest").click()
     expect(p.locator("#smart-copy")).to_contain_text("local ranking",timeout=45000);p.locator("#accept-loop").click();expect(p.locator("#loop-status")).to_contain_text("locked")
-    go(p,"sound");p.locator("#sound [data-go=research]").click();p.locator("#body-slider").evaluate("e=>{e.value=3;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+    go(p,"sound");open_details(p,"#sound-advanced");p.locator("#sound [data-go=research]").click();p.locator("#body-slider").evaluate("e=>{e.value=3;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     p.locator("#body-fit").click();expect(p.locator("#body-status")).to_contain_text("not applied",timeout=35000);p.locator("#body-audition").click()
     expect(p.locator("#body-status")).to_contain_text("Applied experimental Mid Body",timeout=45000);p.locator("#body-six").click();expect(p.locator("#player-sub")).to_contain_text("Applied EQ",timeout=45000)
     p.locator("#dock-stop").click();go(p,"sound");save_sound(p,"CI manual");expect(p.locator("#revisions")).to_contain_text("CI manual")

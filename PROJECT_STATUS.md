@@ -132,3 +132,9 @@ Prior public shell required manually selecting both original files. Since the ow
 `node scripts/fit-bench.ts`: candidate-atom responses are now cached per grid/rate (results bit-identical; `npm test` 65/65).
 - Bass +6 dB shelf: p50 36 → 11 ms. High-band +4 dB@11k: 31 → 14 ms. All-max 6-control target: ~550–630 ms (refine-bound, unchanged; 9 filters, WRMS 0.080).
 - Not measured: phone CPU. Filter count, safety bounds and `pilot-v1` parity unchanged. Stage 2 (workflow) and 3 (UI) pending.
+
+## Revamp stage 2 — Architecture cleanup & My Sound cross-IEM workflow (measured)
+- Modularized `src/ui/main.ts` by extracting `src/ui/drafts.ts` (local autosave/last-IEM persistence) and `src/ui/learning.ts` (same-rig personal learning domains, equal-device median aggregation, cross-rig sound guard); removed dead guided-tuning UI/code and legacy `"Pilot v1"` daily labels.
+- Workflow revamp: added direct `#apply-my-sound` ("Mula dari My Sound") on `#tune` (explicit confirmation; refits ≤10-band PEQ for the active IEM), 1-tap same-rig environment copy helper (`#reuse-env`, explicit attestation still required) in `#import`, and restructured `#sound` to prioritize My Sound + Gabungan IEM while collapsing legacy/experimental tools (`#sound-advanced`, `#learning-manage`).
+- Local verification: `tsc --noEmit` 0 errors; `npm test` 69/69 pass (3 new tests in `tests/my-sound-workflow.test.ts`); `npm run build` pass (zero runtime deps); `static.py` 250 unique static IDs valid; `research/cross_rig/tests/check.ts` 122 checks (max 3.55e-15); `node --check dist/sw.js` pass.
+- Still unverified: physical phone/DAC/Bluetooth output, SPL/listening validation, Stage 3 full smartphone UI polish.
