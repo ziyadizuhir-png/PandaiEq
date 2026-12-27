@@ -1,3 +1,15 @@
+# Full Audit Follow-up — 27 Dec 2026 (branch `fix/audit-followups`)
+- `src/audio/player.ts`: replaced the 2 remaining direct `cancelAndHoldAtTime()` calls (live EQ bank swap fade) with the safe `holdGain()` fallback helper for Firefox compatibility; added `tests/audit-followups.test.ts`.
+- `src/ui/dom.ts`, `src/ui/style.css`, `src/ui/main.ts`: replaced all 5 native `prompt()` dialogs (IEM rename/notes, My Sound picker, My Sound rename/save) with accessible Nothing OS dark `<dialog>` helpers (`askText`, `askChoice`).
+- `index.html`: removed leftover `Pilot` / `Generate offline fixture` labels from user-facing buttons/badges.
+- Merged since Phase 4:
+  - **PR #17** (`d5332f3`): sine sweep revamp (cap `0.02`, dedicated volume slider, octave speed, manual drag-to-hear, reverse-safe `pairMarkers()`, live Q preview badge).
+  - **PR #18** (`dcf85ed`): Steve Jobs × Nothing OS matte theme, dot-matrix graphs, floating capsule dock/nav, decluttered `My IEMs` / `My Sound` / `Lab`.
+  - **PR #19** (`1792eb2`): centralized `FitConfig` (`maxGainDb: 6`), enabled `mixed: true` (`LS`/`HS` `S=1` shelves), aligned `registry.ts` to `bandOffset(500, 2000)`, exported `TARGET_TUNING` + optional `fs`, expanded `supportedRates` to `44.1/48/88.2/96/176.4/192 kHz`.
+- Measured baseline on `main` (`1792eb2`, JM-1 5128, `fs=48000`, `mixed=true`): Base default 5 filters (`wrms 0.075 dB`, `L1 1.93`, export `-2.32 dB`, audio `-18.70 dB`); All max + 10 filters / 3 shelves (`wrms 0.091 dB`, `L1 3.31`, audio `-23.41 dB` vs `-30.38 dB` before PR #19).
+- Still untested: real physical Android/iOS/DAC hardware, real Bluetooth latency, physical SPL/listening, and phone CPU fit timing.
+
+## Earlier status
 # Phase 4: mobile-first UI/UX (360–390 px) — 27 Dec 2026 (branch `feat/phase4-ui-ux`, awaiting approval)
 - `src/ui/graph.ts` & `index.html`: switched `#graph` to `±10 dB` default (auto-expanding in 5 dB steps) with `Respons` / `Ralat` (error from target, `±2 dB` auto-expanding) view toggle and range badge `#graph-range`.
 - `src/ui/style.css` & `src/ui/main.ts`: made `#tune > .graph-card` sticky on mobile; added centre-fill sliders (`.rail` + `.fill` from default value, not left edge); anchored `#toast` above `#dock` so it never covers the header or `Pilih IEM`; hid `#cal-preview-status` and `#clear-cal-preview` when inactive via `syncCalPreviewUI()`.

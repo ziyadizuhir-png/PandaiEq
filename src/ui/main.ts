@@ -29,7 +29,7 @@ import {prepareTrial,finishTrial,finishOwnerTrial} from "../domain/blind.ts";
 import type {Trial} from "../domain/blind.ts";
 import {fingerprint,inspectEnvironment,equalAnchor,projectSound} from "../domain/environment.ts";
 import type {Environment,Anchor,ManualSound} from "../domain/environment.ts";
-import {$,inp,val,set,disabled,click,hideToast,toast,bindToastEvents,initTheme,toggleTheme,makeButton,download} from "./dom.ts";
+import {$,inp,val,set,disabled,click,hideToast,toast,bindToastEvents,initTheme,toggleTheme,makeButton,download,askText,askChoice} from "./dom.ts";
 import {bootRegistry} from "./references.ts";
 import {decodeLibrary as decodeLib,recoverLibrary as recoverLib} from "./library.ts";
 import type {Item,BodyRevision,QuarantinedRecord} from "./library.ts";
@@ -286,12 +286,12 @@ click("generic-peq",()=>{if(!currentRealized||liveQueued||liveFitting)throw Erro
 click("backup-json",()=>download("PandaiEQ-library.json",JSON.stringify({schema:2,items,sounds:revisions,observations,bodyRevisions},null,2)));
 function renderRevisions(){const box=$("revisions");box.replaceChildren();if(!revisions.length){const p=document.createElement("p");p.textContent="Belum ada revision.";box.append(p)}
  for(const v of revisions.slice().reverse()){const p=v.profile,d=document.createElement("div");d.className="record";const h=document.createElement("strong");h.textContent=v.name+" · "+p.rigFamily+" · "+new Date(p.at).toLocaleString();
- d.append(h,makeButton("Restore revision",()=>install(v)),makeButton("Rename",async()=>{const n=prompt("My Sound name",v.name);if(n?.trim()){await persist(items,revisions.map(x=>x===v?{...x,name:n}:x));render()}}),makeButton("Delete",async()=>{if(confirm("Delete preference revision?")){await persist(items,revisions.filter(x=>x!==v));if(parent===p.id)parent=null;render()}}));box.append(d)}
+ d.append(h,makeButton("Restore revision",()=>install(v)),makeButton("Rename",async()=>{const n=await askText("Tukar nama My Sound","Nama",v.name);if(n?.trim()){await persist(items,revisions.map(x=>x===v?{...x,name:n.trim()}:x));render()}}),makeButton("Delete",async()=>{if(confirm("Delete preference revision?")){await persist(items,revisions.filter(x=>x!==v));if(parent===p.id)parent=null;render()}}));box.append(d)}
  const sel=$<HTMLSelectElement>("project-dest"),old=sel.value;sel.replaceChildren();for(const i of items.filter(x=>x.anchor)){const o=document.createElement("option");o.value=i.id;o.textContent=i.measurement.model+" · "+i.referenceId;sel.append(o)}sel.value=old||sel.options[0]?.value||"";
 }
 function install(v:ManualSound){const p=v.profile;snapshot();invalidate();ref=registry.find(r=>r.id===p.referenceId)!;if(!equalAnchor(items.find(x=>x.id===current)?.anchor??null,v.anchor)){current=null;markers=[];selected=null;set("marker-count","0")}z=migrateSeven(p.controls);basis=sevenBasis;parent=p.id;sourceSound=v;render();toast("Manual target revision restored")}
 async function saveRevision(asSound:boolean){const op=generation,p=await makeProfile(ref,z,basis,parent);if(op!==generation)return;const item=items.find(i=>i.id===current);
- if(asSound){const n=prompt("My Sound name","My Sound");if(!n?.trim())return;await persist(items,[...revisions,{name:n,profile:p,anchor:item?.anchor??null}]);if(op===generation){parent=p.id;sourceSound=revisions.at(-1)!}}
+ if(asSound){const n=await askText("Simpan ke My Sound","Nama", "My Sound");if(!n?.trim())return;await persist(items,[...revisions,{name:n.trim(),profile:p,anchor:item?.anchor??null}]);if(op===generation){parent=p.id;sourceSound=revisions.at(-1)!}}
  else{if(!item)throw Error("Select IEM first");await persist(items.map(i=>i===item?{...i,controls:z,basis,parent:p.id}:i),revisions);clearDraftTuning(item.id)}
  if(op===generation)render();toast("Saved locally · experimental")}
 click("revision",()=>saveRevision(true));click("saveTune",()=>saveRevision(false));

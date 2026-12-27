@@ -21,7 +21,7 @@ export function applyTheme(t:"dark"|"light"){
  document.documentElement.dataset.theme=t;
  set("theme",t==="light"?"☾":"☼");
  $("theme").setAttribute("aria-label",t==="light"?"Tema gelap":"Tema cerah");
- const meta=document.getElementById("theme-color");if(meta)meta.setAttribute("content",t==="light"?"#f5f4ed":"#111210");
+ const meta=document.getElementById("theme-color");if(meta)meta.setAttribute("content",t==="light"?"#f6f5f0":"#0b0b0a");
  try{localStorage.setItem("pandai-theme",t)}catch{}
 }
 export function initTheme(){
@@ -49,4 +49,59 @@ export function download(name:string,t:string){
  a.download=name;
  a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+export function askText(title:string,label:string,initialValue=""):Promise<string|null>{
+ return new Promise(resolve=>{
+  const dlg=document.createElement("dialog");
+  dlg.className="app-dialog";
+  const form=document.createElement("form");
+  form.method="dialog";
+  const h=document.createElement("h2");h.textContent=title;
+  const lbl=document.createElement("label");lbl.textContent=label;
+  const input=document.createElement("input");input.type="text";input.value=initialValue;
+  lbl.append(input);
+  const acts=document.createElement("div");acts.className="action-row";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="outline";cancel.textContent="Batal";
+  const ok=document.createElement("button");ok.type="submit";ok.className="primary";ok.textContent="Simpan";
+  acts.append(cancel,ok);
+  form.append(h,lbl,acts);
+  dlg.append(form);
+  let settled=false;
+  const done=(v:string|null)=>{if(settled)return;settled=true;dlg.close();dlg.remove();resolve(v)};
+  cancel.addEventListener("click",()=>done(null));
+  dlg.addEventListener("cancel",e=>{e.preventDefault();done(null)});
+  form.addEventListener("submit",e=>{e.preventDefault();done(input.value)});
+  document.body.append(dlg);
+  dlg.showModal();
+  input.focus();
+  input.select();
+ });
+}
+
+export function askChoice(title:string,options:readonly string[],initialIndex=0):Promise<number|null>{
+ return new Promise(resolve=>{
+  const dlg=document.createElement("dialog");
+  dlg.className="app-dialog";
+  const form=document.createElement("form");
+  form.method="dialog";
+  const h=document.createElement("h2");h.textContent=title;
+  const sel=document.createElement("select");
+  options.forEach((opt,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=opt;sel.append(o)});
+  sel.value=String(Math.max(0,Math.min(options.length-1,initialIndex)));
+  const acts=document.createElement("div");acts.className="action-row";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="outline";cancel.textContent="Batal";
+  const ok=document.createElement("button");ok.type="submit";ok.className="primary";ok.textContent="Pilih";
+  acts.append(cancel,ok);
+  form.append(h,sel,acts);
+  dlg.append(form);
+  let settled=false;
+  const done=(v:number|null)=>{if(settled)return;settled=true;dlg.close();dlg.remove();resolve(v)};
+  cancel.addEventListener("click",()=>done(null));
+  dlg.addEventListener("cancel",e=>{e.preventDefault();done(null)});
+  form.addEventListener("submit",e=>{e.preventDefault();done(Number(sel.value))});
+  document.body.append(dlg);
+  dlg.showModal();
+  sel.focus();
+ });
 }
