@@ -31,3 +31,11 @@ test("Audit fix: player.ts has no direct unguarded .cancelAndHoldAtTime( calls",
   const matches = src.match(/\.cancelAndHoldAtTime\(/g) ?? [];
   assert.equal(matches.length, 1, "only holdGain wrapper should call .cancelAndHoldAtTime(");
 });
+
+import {markerBlock} from "../src/ui/sweep.ts";
+test("double-EQ guard: only markers from the current tuned fit may become corrections", () => {
+  assert.equal(markerBlock({path: "tuned", fit: "a"}, "a"), null);
+  assert.match(markerBlock({path: "neutral", fit: null}, "a")!, /EQ berganda/);
+  assert.match(markerBlock({path: "tuned", fit: "a"}, "b")!, /fit lain/);
+  assert.ok(markerBlock({path: "tuned", fit: null}, null));
+});

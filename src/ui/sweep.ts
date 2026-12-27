@@ -28,3 +28,10 @@ export function formatLiveBracket(markers:readonly SweepMarker[],selectedId:stri
   return `${center.kind} @ ${center.f} Hz · semak urutan Start < Center < End`;
  }
 }
+
+// Double-EQ guard: a marker is only a correction on top of the fit that was audible when it was marked.
+export function markerBlock(m:{path:"tuned"|"neutral";fit:string|null},currentFit:string|null):string|null{
+ if(m.path==="neutral")return"Marker dari laluan Neutral ialah ciri asal IEM yang fit sudah cuba betulkan; menggunakannya akan jadi EQ berganda. Ulang sweep dengan EQ Tune.";
+ if(!m.fit||m.fit!==currentFit)return"Marker dibuat pada fit lain (Tune sudah berubah). Ulang sweep dengan EQ Tune semasa.";
+ return null;
+}
