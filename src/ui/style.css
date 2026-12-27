@@ -87,3 +87,35 @@ nav{grid-template-columns:repeat(4,1fr)}
 @media(max-width:360px){.sweep-grid{grid-template-columns:1fr}}
 
 
+
+/* Minimal Steve Jobs x Nothing OS UI layer */
+:root{--dot-color:rgba(255,255,255,.075)}
+:root[data-theme=light]{--dot-color:rgba(20,20,18,.08)}
+.eyebrow{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10px;letter-spacing:.14em;color:var(--muted)}
+h1{letter-spacing:-.025em;font-weight:700}
+.title-row button.outline,#tune .action-row button,#iems>button,#sound .action-row button{border-radius:999px}
+.graph-card{border:1px solid var(--line);border-radius:20px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:none}
+.graph-card svg,#sound-graph,.wave-grid{background-image:radial-gradient(var(--dot-color) 1px,transparent 1px);background-size:12px 12px;border-radius:14px;border:1px solid var(--line);background-color:color-mix(in srgb,var(--bg) 70%,var(--surface))}
+.graph-modes{border-radius:999px;padding:2px;background:var(--bg);border:1px solid var(--line)}
+.mode-btn{border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.01em}
+.mode-btn[aria-pressed=true]{background:var(--raised);color:var(--ink)}
+#graph-range,#fit-meta,.value,.frequency span,#sweep-bracket-preview,#dock-status{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.card{border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+#sliders{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:4px 12px}
+#sliders .control{border:0;border-radius:0;background:transparent;padding:8px 0;min-height:44px}
+#sliders .control+.control{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.control .track .rail{height:2px;background:color-mix(in srgb,var(--muted) 32%,transparent)}
+.control .track .fill{height:2px;background:var(--accent)}
+.control .track input[type=range]::-webkit-slider-thumb{width:16px;height:16px;margin-top:-7px;background:var(--ink);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.control .track input[type=range]::-moz-range-thumb{width:16px;height:16px;background:var(--ink);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.control .track input[type=range]:active::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 24%,transparent)}
+#tune .link-row{gap:8px;opacity:.88}
+#tune .link-row button{border-radius:999px;font-size:12px;min-height:38px}
+main{padding-bottom:calc(172px + env(safe-area-inset-bottom))}
+#dock{border-top:0;background:linear-gradient(to top,var(--bg) 72%,transparent);padding:4px 10px calc(6px + env(safe-area-inset-bottom))}
+#dock .player{border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(10px);padding:5px 8px}
+#dock nav{border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--surface) 96%,transparent);padding:3px;margin-top:4px}
+#dock nav button{border-radius:14px;min-height:42px;font-size:11px;color:var(--muted)}
+#dock nav button[aria-current=page]{background:var(--raised);color:var(--ink)}
+#toast{border-radius:999px;background:var(--ink);color:var(--bg);border:0;font-weight:600;padding:8px 14px}
+.sweep-source{border-radius:999px;padding:7px 12px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
