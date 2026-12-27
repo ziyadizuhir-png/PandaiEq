@@ -326,6 +326,42 @@ def smart_listening(p,ctx):
     p.screenshot(path=str(OUT/"smart-listening-silent.png"),full_page=True)
     return {"elapsedMs":elapsed,"metrics":metrics,"cancelAndStale":True,"manualLockPreserved":True,"synthetic":True,"ownerListening":False}
 
+def master_workflow(p,ctx):
+    load(p);import_iem(p,"CI WP17 native","5128");p.locator("#fit").click();fit_wait(p)
+    set_slider(p,2,1.5);d=fit_wait(p)
+    assert d["realized"]["bankHash"] and d["realized"]["basisVersion"]=="pilot-v1"
+    expect(p.locator("#realized-status")).to_contain_text("Realized delta")
+    go(p,"sound");p.locator("#device-group").fill("CI synthetic model");p.locator("#observe-consent").check();p.locator("#observe").click()
+    expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
+    expect(p.locator("#learning-status")).to_contain_text("0 qualified")
+    p.locator("#sound [data-go=research]").click()
+    p.locator("#body-slider").evaluate("(e)=>{e.value='1.5';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+    p.locator("#body-fit").click();expect(p.locator("#body-status")).to_contain_text("not applied",timeout=35000)
+    p.locator("#body-save").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    p.screenshot(path=str(OUT/"wp17-body-draft.png"),full_page=True)
+    go(p,"tune");expect(p.locator("#slider-2")).to_have_value("1.5")
+    p.locator("#dock [data-go=listen]").click()
+    fs=48000;t=np.arange(fs*6)/fs
+    x=.15*(np.sin(2*np.pi*300*t)+np.sin(2*np.pi*2000*t))
+    buf=io.BytesIO()
+    with wave.open(buf,"wb") as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(fs);f.writeframes((x*32767).astype("<i2").tobytes())
+    p.locator("#music").set_input_files({"name":"CI-pair.wav","mimeType":"audio/wav","buffer":buf.getvalue()})
+    expect(p.locator("#track-label")).to_contain_text("6.00 s")
+    p.locator("#lock-loop").click();p.locator("#prepare-blind").click()
+    expect(p.locator("#blind-study")).to_be_visible()
+    expect(p.locator("#blind-state")).to_contain_text("Offline pair prepared",timeout=35000)
+    expect(p.locator("#vote-a")).to_be_disabled();expect(p.locator("#vote-tie")).to_be_disabled()
+    p.screenshot(path=str(OUT/"wp17-blind-locked.png"),full_page=True)
+    p.locator("#study-skip").click()
+    p.reload();p.locator("html[data-ready=true]").wait_for(state="attached");go(p,"sound")
+    expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
+    p.locator("#observations").get_by_text("Delete draft").click()
+    expect(p.locator("#learning-status")).to_contain_text("0 draft observations")
+    p.locator("#learn-undo").click();expect(p.locator("#learning-status")).to_contain_text("1 draft observations")
+    p.locator("#sound [data-go=research]").click();expect(p.locator("#body-revisions")).to_contain_text("1.5 dB")
+    return {"synthetic":True,"quantizedDelta":True,"isolatedBody":True,"blindOfflineMatched":True,"votesLocked":True,"draftPersistenceUndo":True}
+
 def lifecycle(p,ctx):
     load(p)
     x=p.evaluate((HERE/"browser-player.js").read_text())
@@ -373,7 +409,7 @@ def update_cache(p,ctx):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox"])
     print("BROWSER_VERSION",browser.version,flush=True)
-    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("calibration",calibration_workflow),("smart_listening",smart_listening),("target_import",target_import),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
+    for label,fn in [("DSP",dsp),("viewports",viewport),("touch_keyboard",touch_keyboard),("UI_storage",ui_storage),("migration",migration),("projection_decode",portability_audio),("silent_lifecycle",lifecycle),("calibration",calibration_workflow),("smart_listening",smart_listening),("target_import",target_import),("master_wp17",master_workflow),("performance",performance),("offline",offline),("PWA_update",update_cache)]:
         mark(label,fn,browser)
     browser.close()
 (OUT/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))

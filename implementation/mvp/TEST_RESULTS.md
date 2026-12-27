@@ -40,3 +40,6 @@ Single coalesced slider → fit end observation: 316.27 ms including 180 ms debo
 **Evidence:** [permanent JSON/log and selected actual PNGs](evidence/RUN.md); [all runtime screenshots and metrics](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52024692533/artifacts/17941199323); [static test build](https://github.com/ziyadizuhir-png/PandaiEq/actions/runs/52024692533/artifacts/17942430257). CI artifacts expire after seven days.
  
 **NOT EXECUTED / BLOCKED:** Safari, physical Android/iOS, owner listening, hardware route/sample-rate change and true-peak certification, physical output; storage quota/eviction, installed PWA, screen-reader/full WCAG validation; level matching and port-specific hardware export. No automatic learning/calibration/raw conversion. UI fits remain 48 kHz drafts. This is not a full audible MVP. See VALIDATION.md.
+
+## Phase 6C.2–10 update
+See [master checkpoint](MASTER_PHASE_10.md) for current tests and gates. Historical Phase 6B metrics above are unchanged. Audible output, tone, real blind votes and learned target approval remain blocked.

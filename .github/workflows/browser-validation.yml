@@ -74,6 +74,6 @@ jobs:
           name: pandai-mvp-shell
           path: |
             dist/
-            !dist/references/**
+            !dist/references/**/*.txt
           if-no-files-found: error
           retention-days: 7

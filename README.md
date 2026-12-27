@@ -6,7 +6,7 @@ IEM-first · Naturalness-driven · Evidence-based · Personalized
 
 Pandai EQ is a research-driven project for intelligent, personalized in-ear monitor (IEM) equalization. Its goal is to make accurate and meaningful sound adjustments accessible without requiring users to understand parametric filters, frequency response or DSP.
 
-> **Project status:** Phase 6B, partial functional MVP. Browser-tested numerical DSP, manual target, profile persistence and offline workflow are available in PR #7. Owner audible playback remains locked due to reference provenance and physical-route/true-peak safety gates. No sweep tones, automatic learning or raw cross-rig conversion. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP instructions](implementation/mvp/README.md).
+> **Project status:** Phase 6C.2–10 partial software checkpoint. Six-control tuning, quantized fit tracking, experimental Body, gated blind preparation, draft observations, native target/Auto EQ and offline workflow in PR #7. Owner audible playback remains locked due to reference provenance and physical-route/true-peak safety gates. No sweep tones, automatic learning or raw cross-rig conversion. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [MVP instructions](implementation/mvp/README.md).
 
 ```sh
 npm test
@@ -14,7 +14,7 @@ npm run build
 node scripts/serve.mjs
 ```
 
-Open http://127.0.0.1:4173 locally. For smartphone testing use the CI static-build artifact on a trusted HTTPS host as described in the [owner acceptance test](implementation/mvp/OWNER_ACCEPTANCE_TEST.md). The future features below remain planned.
+Open http://127.0.0.1:4173 locally. For smartphone testing use the CI static-build artifact on local Android loopback (owner-start.py) or a trusted private HTTPS host as described in the [owner acceptance test](implementation/mvp/OWNER_ACCEPTANCE_TEST.md). The future features below remain planned.
 
 ## Product philosophy
 

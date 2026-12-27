@@ -48,7 +48,7 @@ test("observation and blind pair: stale/same fit, restore tampering and audible 
  await assert.rejects(restoreObservation({...obs,qualified:true},refs));await assert.rejects(restoreObservation({...obs,controls:initial},refs));
  const match={eligible:true,residual:.05,authorized:false as const};await assert.rejects(prepareTrial(a,a,"c".repeat(64),match));
  const t=await prepareTrial(a,b,"c".repeat(64),match,null,.2),repeat=await prepareTrial(a,b,"c".repeat(64),match,t.id,.8);assert.equal(t.ordered[0],repeat.ordered[1]);
- const e={eligible:false,trialId:t.id,excerptHash:t.excerptHash,matchHash:t.matchHash,heard:t.pair,currentPair:t.pair};
+ const e={mode:"synthetic" as const,eligible:false,trialId:t.id,excerptHash:t.excerptHash,matchHash:t.matchHash,heard:t.pair,currentPair:t.pair};
  assert.throws(()=>finishTrial(t,"A","high",e));assert(!finishTrial(t,"skip","low",e).qualified);
  assert.throws(()=>finishTrial(t,"B","high",{...e,eligible:true,heard:[a.identity]}));
  // Synthetic lifecycle only, not a human observation.
@@ -62,4 +62,29 @@ test("robust equal device contributions, strata, holdout, drift and abstention (
  const single=estimatePreference(r,anchor,[s("S",2)]);assert.equal(single.groups,1);assert.equal(single.status,"candidate-only");
  const drift=estimatePreference(r,anchor,[s("A",0),s("A",6),s("B",0),s("B",0)]);assert(drift.status==="candidate-only"&&drift.byDevice[0].driftDb!>0);
  console.log("Synthetic learning",JSON.stringify({groups:v.groups,qualified:v.count,dispersion:v.status==="candidate-only"?v.dispersion:null,byDevice:v.status==="candidate-only"?v.byDevice:null}));
+});
+test("native Auto EQ and portable metadata, explicit draft review and separate preamp",async()=>{
+ const {prepareNativeAutoEq,portableFiles,diagnosticPEQ}=await import("../src/domain/portable.ts");
+ const z=[-1,1,0,0,0,0] as const,p=await makeProfile(r,z),sound={profile:p,name:"owner draft",anchor};
+ const files=await portableFiles(r,p,anchor);assert.equal(files.metadata.targetHash,p.targetHash);assert.equal(files.txt.trim().split("\n").length,480);assert.equal(files.csv.trim().split("\n").length,480);
+ const a=await prepareNativeAutoEq(sound,anchor,r,m as any,review,true);assert(!a.autoApply&&a.calibration===null);
+ await assert.rejects(prepareNativeAutoEq(sound,{...anchor,environmentHash:"b".repeat(64)},r,m as any,review,true));
+ await assert.rejects(prepareNativeAutoEq(sound,anchor,r,m as any,review,false));
+ const v=fit(compose(r,m as any,z,pilot,review,trainingGrid()),compose(r,m as any,z,pilot,review,validationGrid()),o);
+ const snapshot=await captureFit({iemId:"new",measurementHash:m.curve.hash,anchor,basisVersion:"pilot-v1",calibrationBinding:null,fs:48000,requestId:"new"},v,a.desired);
+ const d=diagnosticPEQ(snapshot);assert(d.filterCount<=10&&d.comparisonGain===null&&!d.hardwareValidated&&d.preampDb<=0);
+});
+test("Body=0 parity on both native references and nonidentity correction realization",async()=>{
+ const {parseFR}=await import("../src/domain/fr.ts"),{renderText}=await import("../src/domain/target.ts"),{compareExperimentalBody}=await import("../src/domain/realization.ts");
+ for(const ref of refs) assert.deepEqual(bodyTarget(ref,[-.6,2,-1,.5,1,-.5],0),target(ref,[-.6,2,-1,.5,1,-.5]));
+ const curve=await parseFR(renderText(r.curve.hz,r.curve.db.map((v,i)=>v+response([{kind:"PK",fc:1100,q:1,g:2}], [r.curve.hz[i]])[0])));
+ const measured={...m,curve};
+ const ctx={iemId:"nonidentity",measurementHash:curve.hash,anchor,basisVersion:"pilot-v1",calibrationBinding:null,fs:48000,requestId:"native"};
+ const get=async(z:Six,g?:number)=>{
+  const make=(f:readonly number[])=>g===undefined?compose(r,measured as any,z,pilot,review,f):bodyCompose(r,measured as any,z,g,review,f);
+  return captureFit({...ctx,basisVersion:g===undefined?"pilot-v1":"body-experiment-v1"},fit(make(trainingGrid()),make(validationGrid()),o),make(targetGrid))
+ };
+ const a=await get(initial),b=await get([-1,0,.5,0,0,0]),c=await get(initial,1.5);
+ assert(a.bank.length>0&&b.bank.length<=10&&c.bank.length<=10);
+ const d=compareRealized(a,b),e=compareExperimentalBody(a,c);assert(e.experimental&&!e.learningEligible);assert.throws(()=>compareRealized(a,c));console.log("Nonidentity comparison",JSON.stringify({deltaDb:d.centeredPeakDb,valid:d.valid,bodyDeltaDb:e.centeredPeakDb,bodyValid:e.valid}));
 });

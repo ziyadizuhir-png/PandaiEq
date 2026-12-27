@@ -1,5 +1,6 @@
 // WP17 Option B: immutable pilot-v1 evidence, equal device weight.
 // No production caller can qualify listening until a trusted runtime gate exists.
+import {verifyAudioGate} from "../audio/offline.ts";
 import {freeze,sha} from "./fr.ts";
 import {initial,pilot,preference,ranges,targetGrid,validateControls} from "./target.ts";
 import type {Six} from "./target.ts";
@@ -33,7 +34,7 @@ const snap=(z:Six)=>z.map((v,i)=>Math.max(ranges[i][0],Math.min(ranges[i][1],Mat
 const rms=(a:number[],b:number[])=>Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0)/a.length);
 export function estimatePreference(ref:Reference,anchor:Anchor,samples:readonly QualifiedSample[],mode:"synthetic"|"runtime-owner"="synthetic"){
  requireThat(ref.id===anchor.referenceId&&ref.curve.hash===anchor.referenceHash,"Reference mismatch");
- const eligible=samples.filter(v=>v.qualification===mode&&v.basisVersion==="pilot-v1"&&equalAnchor(v.anchor,anchor)&&v.consent===true&&v.repeatable&&!v.contaminated);
+ const eligible=samples.filter(v=>(mode==="synthetic"||verifyAudioGate().enabled)&&v.qualification===mode&&v.basisVersion==="pilot-v1"&&equalAnchor(v.anchor,anchor)&&v.consent===true&&v.repeatable&&!v.contaminated);
  requireThat(new Set(eligible.map(x=>x.id)).size===eligible.length,"Duplicate evidence");
  for(const v of eligible){validateControls(v.controls,pilot);requireThat(v.deviceGroup.trim()&&v.unitId.trim()&&Number.isFinite(Date.parse(v.at)),"Invalid evidence")}
  const groups=new Map<string,QualifiedSample[]>();for(const v of eligible){const list=groups.get(v.deviceGroup)??[];list.push(v);groups.set(v.deviceGroup,list)}

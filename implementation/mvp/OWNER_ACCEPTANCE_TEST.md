@@ -24,3 +24,24 @@ Explicit owner-authorized and controlled output validation first. Then deliberat
 - In Tune, choose reviewed IEM and calculate fit. Personal Calibration → confirm silent preparation → locate marker → bracket lower/center/upper → enter simulated reseated bracket → review → Save silent draft. On Calibration page, preview paired fit and observe residual/conflict; it never changes active PEQ or Personal Target. Change controls and review again. Change IEM or fit conditions, do not reuse old calibration.
 - Music / loop: import your own legally held music locally, ensure current fit, select control and duration, Find suitable excerpt. Check alternate, accept explicitly and lock markers or keep manual. Cancel makes obsolete results unusable. No sound.
 - On Android Chrome, use a trusted private HTTPS host serving the complete local build; if browser offers Install app/Add to Home screen, install and reopen, then compare storage/origin and offline reload. Actual device installation not yet tested. Do not expose local personal file paths or share measurements.
+
+## Master Phase 6C.2–10 owner checkpoint (supersedes earlier next-phase notes)
+In the latest successful PR #7 Actions run, download `pandai-mvp-shell` (7-day retention). No TXT references in artifact; manifest and README are included. Extract to a private folder. `build-info.json` identifies CI commit. Do not share user FR/music or reference files on public hosting.
+On Android Termux, one-time setup: `pkg install python unzip`; `termux-setup-storage` (grant storage if using Downloads). Extract shell to a private directory (not shared publicly). From that directory with owner-held *original* authorized reference files:
+
+```sh
+python owner-start.py --5128 "/path/to/original-5128.txt" --711 "/path/to/original-711.txt"
+```
+
+Names can differ, exact SHA-256 must match manifest; script copies only verified bytes to the expected reference paths. Later starts just `python owner-start.py`. Open http://127.0.0.1:4173/ locally on the same phone. No remote service, no account, no music upload. Chrome may offer install; installation and actual Android hardware still require owner test. Keep origin/port unchanged. Stop Termux server with Ctrl+C. Backup local data before clearing Chrome site data/cache/app, then remove extracted folder if no longer needed. Music not included in backup; retain originals.
+
+### Senarai semak BM
+- Import satu FR native dengan metadata rig yang benar. Unknown/mismatch mesti graph-only. Jangan isi data palsu untuk membuka gate.
+- Tune: semak enam slider, default Tilt -1/Bass 0, undo/reset; fit draf, laras berulang, status realized delta vs requested. Semak Diagnostic JSON. Tiada bunyi.
+- Simpan My Sound, eksport TXT/CSV/JSON. Import IEM native serasi, pilih Apply saved My Sound, sahkan draf; tunggu fit. Jangan gunakan calibration IEM lain. Generic PEQ JSON ialah diagnostik, bukan preset perkakasan.
+- Import muzik sendiri secara lokal. Lock manual loop 3–20 s. Selepas dua fit sah, Prepare previous/current. Semak offline match residual, vote kekal disabled. Skip; jangan anggap hasil simulasi preference. Smart Listening cadangan hanya selepas fit.
+- Personal Calibration: semak aliran cursor/bracket/reseat/paired preview; tiada audio.
+- My Sound: save draft observation dengan consent dan group model/revision yang betul; semak 0 qualified; delete/undo. Backup/reload.
+- Research Mid Body: 0, +1.5, -1.5 dB, fit dan periksa residual, save/delete/export revision. Enam slider produksi mesti tidak berubah. 
+- Offline reopen; semak library/fit/export dan UI small screen. Simpan diagnostic JSON, versi Chrome/Android dan masalah; jangan kongsi muzik. 
+- **Selepas gates sahaja:** randomized visible tuning order six vs Body, blind matched final targets, hidden repeats, pelbagai IEM dan sesi/reseat, naturalness/preference ratings, fatigue, duration/reversals, held-out IEM. C optimized six not implemented; see WP17 owner.md. Actual owner output, route, safe transitions and reference rights must be established first. Do not proceed to Phase 11.
