@@ -27,7 +27,7 @@ function compare(a:RealizedFit,b:RealizedFit,experimental:boolean,owner=false){
 
 export const compareRealized=(a:RealizedFit,b:RealizedFit)=>compare(a,b,false);
 export function compareExperimentalBody(a:RealizedFit,b:RealizedFit){
- requireThat(a.basisVersion==="pilot-v1"&&b.basisVersion==="body-experiment-v1","Only explicit experimental comparison");
+ requireThat((a.basisVersion==="pilot-v1"||a.basisVersion==="tune-seven-v1")&&b.basisVersion==="body-experiment-v1","Only explicit experimental comparison");
  return compare(a,b,true)
 }
 
